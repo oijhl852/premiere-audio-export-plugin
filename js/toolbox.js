@@ -157,9 +157,22 @@ function navigateToTool(toolId, htmlFile, jsFile) {
 function navigateToHome() {
     spaState.currentTool = null;
 
-    // 清理 SPA 容器
+    // 更彻底地清理 SPA 容器
     spaState.spaEl.innerHTML = "";
     spaState.spaEl.classList.add("hidden");
+    
+    // 清理之前加载的脚本
+    loadedScripts.forEach(function(oldScript) {
+        if (oldScript && oldScript.parentNode) {
+            oldScript.parentNode.removeChild(oldScript);
+        }
+    });
+    loadedScripts = [];
+    
+    // 清理可能残留的事件监听器（通过克隆清空）
+    var newSpaEl = spaState.spaEl.cloneNode(false);
+    spaState.spaEl.parentNode.replaceChild(newSpaEl, spaState.spaEl);
+    spaState.spaEl = newSpaEl;
 
     // 显示主页
     spaState.homeEl.classList.remove("hidden");
