@@ -1,0 +1,672 @@
+/* Adobe 风格样式 */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: "Adobe Clean", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 12px;
+    color: #e8e8e8;
+    background-color: #1d1d1d;
+    padding: 16px;
+    overflow-x: hidden;
+}
+
+.container {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* 隐藏元素 */
+.hidden {
+    display: none !important;
+}
+
+/* SPA 容器 */
+.spa-container {
+    width: 100%;
+    min-height: 100vh;
+}
+
+/* ============================================================
+   工具箱主页
+   ============================================================ */
+
+.toolbox-header {
+    text-align: center;
+    padding: 8px 0 4px 0;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.toolbox-header h1 {
+    font-size: 18px;
+    font-weight: 600;
+    color: #ffffff;
+    letter-spacing: 0.5px;
+    margin: 0;
+}
+
+.toolbox-header .btn-icon {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+/* 工具卡片网格 */
+.tool-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.tool-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background-color: #2d2d2d;
+    border: 1px solid #3d3d3d;
+    border-radius: 8px;
+    padding: 16px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    user-select: none;
+}
+
+.tool-card:hover {
+    border-color: #4b9fd5;
+    background-color: #333333;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.tool-card:active {
+    transform: translateY(0);
+    box-shadow: none;
+}
+
+.tool-card-icon {
+    font-size: 32px;
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #383838;
+    border-radius: 10px;
+    flex-shrink: 0;
+}
+
+.tool-card-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.tool-card-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #ffffff;
+    margin-bottom: 4px;
+}
+
+.tool-card-desc {
+    font-size: 11px;
+    color: #a0a0a0;
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.toolbox-footer {
+    text-align: center;
+    padding: 8px 0 4px 0;
+}
+
+.footer-text {
+    font-size: 11px;
+    color: #666666;
+}
+
+/* ============================================================
+   工具页面（二级页面）
+   ============================================================ */
+
+.tool-page {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.tool-page-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 4px;
+}
+
+.tool-page-header h2 {
+    font-size: 16px;
+    font-weight: 600;
+    flex: 1;
+    color: #ffffff;
+    margin: 0;
+}
+
+/* 返回按钮 */
+.btn-back {
+    background: none;
+    border: 1px solid #3d3d3d;
+    border-radius: 4px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-size: 12px;
+    color: #4b9fd5;
+    font-weight: 500;
+    transition: all 0.2s;
+    white-space: nowrap;
+}
+
+.btn-back:hover {
+    color: #7dc4e8;
+    border-color: #4b9fd5;
+    background-color: #2d2d2d;
+}
+
+/* ============================================================
+   设置面板
+   ============================================================ */
+
+.settings-panel {
+    background-color: #2a2a2a;
+    border-radius: 6px;
+    padding: 14px;
+    border: 1px solid #4b9fd5;
+    max-height: 400px;
+    overflow-y: auto;
+    transition: max-height 0.3s ease, padding 0.3s ease, opacity 0.3s ease, border-width 0.3s ease;
+}
+
+.settings-panel.hidden {
+    max-height: 0;
+    padding: 0 14px;
+    opacity: 0;
+    overflow: hidden;
+    border-width: 0;
+}
+
+.setting-group {
+    margin-bottom: 12px;
+}
+
+.setting-label {
+    display: block;
+    color: #a0a0a0;
+    font-size: 11px;
+    margin-bottom: 4px;
+    font-weight: 500;
+}
+
+.setting-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.setting-input {
+    flex: 1;
+    background-color: #1d1d1d;
+    border: 1px solid #4d4d4d;
+    border-radius: 4px;
+    padding: 6px 8px;
+    color: #e8e8e8;
+    font-size: 11px;
+    font-family: "Consolas", "Monaco", monospace;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.setting-input:focus {
+    border-color: #4b9fd5;
+}
+
+.setting-input.invalid {
+    border-color: #e34850;
+}
+
+.setting-input.valid {
+    border-color: #2d9d78;
+}
+
+.setting-status {
+    font-size: 10px;
+    margin-top: 3px;
+    min-height: 14px;
+    line-height: 14px;
+}
+
+.setting-status.ok {
+    color: #6dd5a0;
+}
+
+.setting-status.err {
+    color: #f57b7d;
+}
+
+.settings-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+/* ============================================================
+   图标按钮 / 通用按钮
+   ============================================================ */
+
+.btn-icon {
+    background: none;
+    border: 1px solid #3d3d3d;
+    border-radius: 4px;
+    padding: 4px 8px;
+    cursor: pointer;
+    font-size: 14px;
+    color: #a0a0a0;
+    transition: all 0.2s;
+}
+
+.btn-icon:hover {
+    color: #e8e8e8;
+    border-color: #4b9fd5;
+    background-color: #2d2d2d;
+}
+
+.header-actions {
+    display: flex;
+    gap: 6px;
+}
+
+h2 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0 0 8px 0;
+    color: #ffffff;
+}
+
+h3 {
+    font-size: 13px;
+    font-weight: 600;
+    margin: 0 0 8px 0;
+    color: #e8e8e8;
+}
+
+/* ============================================================
+   信息区域
+   ============================================================ */
+
+.info-section {
+    background-color: #2d2d2d;
+    border-radius: 6px;
+    padding: 12px;
+    border: 1px solid #3d3d3d;
+}
+
+.info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid #3d3d3d;
+}
+
+.info-row:last-child {
+    border-bottom: none;
+}
+
+.label {
+    color: #a0a0a0;
+    font-size: 11px;
+}
+
+.value {
+    color: #ffffff;
+    font-weight: 500;
+    font-family: "Consolas", "Monaco", monospace;
+}
+
+/* ============================================================
+   按钮
+   ============================================================ */
+
+/* ============================================================
+   模式选择区域
+   ============================================================ */
+
+.mode-section {
+    background-color: #2a2a2a;
+    border-radius: 6px;
+    padding: 12px;
+    border: 1px solid #3d3d3d;
+}
+
+.mode-label {
+    font-size: 11px;
+    color: #a0a0a0;
+    margin-bottom: 8px;
+    font-weight: 500;
+}
+
+.mode-options {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 6px;
+}
+
+.mode-option {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    padding: 6px 10px;
+    border-radius: 4px;
+    background-color: #1d1d1d;
+    border: 1px solid #4d4d4d;
+    transition: all 0.2s;
+    flex: 1;
+}
+
+.mode-option:hover {
+    border-color: #4b9fd5;
+}
+
+.mode-option input[type="radio"] {
+    margin: 0;
+    cursor: pointer;
+}
+
+.mode-text {
+    font-size: 12px;
+    color: #e8e8e8;
+    font-weight: 500;
+}
+
+.mode-option input[type="radio"]:checked + .mode-text {
+    color: #4b9fd5;
+}
+
+.mode-hint {
+    font-size: 10px;
+    color: #888888;
+    margin-top: 4px;
+    padding-left: 2px;
+}
+
+/* ============================================================
+   ATA文本输入区域
+   ============================================================ */
+
+.ata-text-section {
+    background-color: #2a2a2a;
+    border-radius: 6px;
+    padding: 12px;
+    border: 1px solid #3d3d3d;
+    margin-top: 8px;
+}
+
+.ata-text-section.hidden {
+    display: none !important;
+}
+
+.ata-text-label {
+    font-size: 11px;
+    color: #a0a0a0;
+    margin-bottom: 8px;
+    font-weight: 500;
+}
+
+.ata-textarea {
+    width: 100%;
+    min-height: 120px;
+    background-color: #1d1d1d;
+    border: 1px solid #4d4d4d;
+    border-radius: 4px;
+    padding: 8px;
+    color: #e8e8e8;
+    font-size: 12px;
+    font-family: "Consolas", "Monaco", "Microsoft YaHei", monospace;
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.2s;
+    line-height: 1.5;
+}
+
+.ata-textarea:focus {
+    border-color: #4b9fd5;
+}
+
+.ata-textarea::placeholder {
+    color: #666666;
+}
+
+.ata-text-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 8px;
+}
+
+.ata-text-status {
+    font-size: 11px;
+    color: #888888;
+}
+
+.ata-text-status.ok {
+    color: #6dd5a0;
+}
+
+.ata-text-status.err {
+    color: #f57b7d;
+}
+
+.btn-small {
+    padding: 6px 12px;
+    font-size: 11px;
+    border-radius: 4px;
+}
+
+.button-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.btn-row {
+    display: flex;
+    gap: 8px;
+}
+
+.btn {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.btn-tiny {
+    padding: 5px 10px;
+    font-size: 11px;
+    border-radius: 4px;
+}
+
+.btn-primary {
+    background-color: #4b9fd5;
+    color: white;
+}
+
+.btn-primary:hover:not(:disabled) {
+    background-color: #3d8bc4;
+    transform: translateY(-1px);
+}
+
+.btn-primary:disabled {
+    background-color: #555555;
+    color: #888888;
+    cursor: not-allowed;
+}
+
+.btn-secondary {
+    background-color: #3d3d3d;
+    color: #e8e8e8;
+    border: 1px solid #4d4d4d;
+}
+
+.btn-secondary:hover {
+    background-color: #4d4d4d;
+}
+
+.btn-danger {
+    background-color: #c44040;
+    color: white;
+    border: 1px solid #d05050;
+}
+
+.btn-danger:hover {
+    background-color: #a83535;
+}
+
+.btn-danger.hidden {
+    display: none !important;
+}
+
+/* ============================================================
+   状态区域
+   ============================================================ */
+
+.status-section {
+    min-height: 40px;
+}
+
+.status-message {
+    padding: 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.status-message.success {
+    background-color: rgba(45, 157, 120, 0.15);
+    color: #6dd5a0;
+    border: 1px solid rgba(45, 157, 120, 0.3);
+}
+
+.status-message.error {
+    background-color: rgba(227, 72, 80, 0.15);
+    color: #f57b7d;
+    border: 1px solid rgba(227, 72, 80, 0.3);
+}
+
+.status-message.info {
+    background-color: rgba(75, 159, 213, 0.15);
+    color: #7dc4e8;
+    border: 1px solid rgba(75, 159, 213, 0.3);
+}
+
+.status-message.warning {
+    background-color: rgba(255, 177, 68, 0.15);
+    color: #ffc06d;
+    border: 1px solid rgba(255, 177, 68, 0.3);
+}
+
+/* ============================================================
+   日志区域
+   ============================================================ */
+
+.log-section {
+    background-color: #1a1a1a;
+    border-radius: 6px;
+    padding: 12px;
+    border: 1px solid #3d3d3d;
+}
+
+.log-container {
+    max-height: 200px;
+    overflow-y: auto;
+    font-family: "Consolas", "Monaco", "Courier New", monospace;
+    font-size: 10px;
+    line-height: 1.6;
+    margin-top: 8px;
+}
+
+.log-container::-webkit-scrollbar {
+    width: 6px;
+}
+
+.log-container::-webkit-scrollbar-track {
+    background: #2d2d2d;
+    border-radius: 3px;
+}
+
+.log-container::-webkit-scrollbar-thumb {
+    background: #4d4d4d;
+    border-radius: 3px;
+}
+
+.log-container::-webkit-scrollbar-thumb:hover {
+    background: #5d5d5d;
+}
+
+.log-entry {
+    padding: 3px 0;
+    border-bottom: 1px solid #2d2d2d;
+    color: #d0d0d0;
+}
+
+.log-entry:last-child {
+    border-bottom: none;
+}
+
+.log-entry.error {
+    color: #f57b7d;
+}
+
+.log-entry.success {
+    color: #6dd5a0;
+}
+
+.log-entry.warning {
+    color: #ffc06d;
+}
+
+.log-time {
+    color: #888888;
+    margin-right: 8px;
+}
+
+/* 加载动画 */
+.loading {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border: 2px solid #4b9fd5;
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin-right: 8px;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}

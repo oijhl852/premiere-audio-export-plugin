@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>神奇妙妙工具</title>
+    <link rel="stylesheet" href="css/styles.css?v=3">
+</head>
+<body>
+    <div class="container">
+
+        <!-- 顶部标题 -->
+        <div class="toolbox-header">
+            <h1>神奇妙妙工具</h1>
+            <button id="reloadBtn" class="btn-icon" title="刷新面板">🔄</button>
+        </div>
+
+        <!-- 工具卡片网格 -->
+        <div id="toolGrid" class="tool-grid">
+
+            <div class="tool-card" data-tool="audio-export">
+                <div class="tool-card-icon">🎵</div>
+                <div class="tool-card-info">
+                    <div class="tool-card-name">快速降噪提取字幕</div>
+                    <div class="tool-card-desc">一键导出序列音频为 MP3 并自动处理</div>
+                </div>
+            </div>
+
+            <!-- 更多工具卡片在此添加 -->
+            <!--
+            <div class="tool-card" data-tool="example-tool">
+                <div class="tool-card-icon">🔧</div>
+                <div class="tool-card-info">
+                    <div class="tool-card-name">示例工具</div>
+                    <div class="tool-card-desc">工具描述文字</div>
+                </div>
+            </div>
+            -->
+
+        </div>
+
+        <!-- 底部提示 -->
+        <div class="toolbox-footer">
+            <span class="footer-text">v1.0.0 | 点击工具卡片进入</span>
+        </div>
+
+    </div>
+
+    <!-- SPA 容器：工具页面会注入到这里 -->
+    <div id="spaContainer" class="spa-container hidden"></div>
+
+    <!-- CSInterface 库 -->
+    <script src="lib/CSInterface.js?v=3"></script>
+    <script src="js/common-utils.js?v=3"></script>
+    <script src="js/toolbox.js?v=3"></script>
+</body>
+</html>

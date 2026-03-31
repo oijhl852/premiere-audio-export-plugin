@@ -1,0 +1,142 @@
+<!-- 快速降噪提取字幕页面（由 SPA 路由动态加载，仅包含 HTML 片段） -->
+<div class="tool-page">
+    <div class="tool-page-header">
+        <button id="backBtn" class="btn-back" title="返回神奇妙妙工具">← 返回</button>
+        <h2>🎵 快速降噪提取字幕</h2>
+        <div class="header-actions">
+            <button id="reloadBtn" class="btn-icon" title="刷新面板">🔄</button>
+            <button id="settingsToggle" class="btn-icon" title="设置">⚙️</button>
+        </div>
+    </div>
+
+    <!-- 设置面板 -->
+    <div id="settingsPanel" class="settings-panel hidden">
+        <h3>⚙️ 插件设置</h3>
+        <div class="setting-group">
+            <label class="setting-label">Python 路径 <span style="color:#888;font-weight:normal">(选填)</span></label>
+            <div class="setting-row">
+                <input type="text" id="pythonPathInput" class="setting-input" placeholder="留空自动查找系统Python">
+                <button id="pythonBrowseBtn" class="btn btn-tiny">浏览</button>
+            </div>
+            <div id="pythonStatus" class="setting-status"></div>
+            <div style="font-size:11px;color:#888;margin-top:4px">自动搜索: python / python3 / 常见安装路径</div>
+        </div>
+        <div class="setting-group">
+            <label class="setting-label">脚本路径 <span style="color:#888;font-weight:normal">(选填)</span></label>
+            <div class="setting-row">
+                <input type="text" id="scriptPathInput" class="setting-input" placeholder="留空使用插件自带脚本">
+                <button id="scriptBrowseBtn" class="btn btn-tiny">浏览</button>
+            </div>
+            <div id="scriptStatus" class="setting-status"></div>
+            <div style="font-size:11px;color:#888;margin-top:4px">默认使用: tools/audio_processor.py</div>
+        </div>
+        <div class="setting-group">
+            <label class="setting-label">AME 预设文件 <span style="color:#888;font-weight:normal">(选填)</span></label>
+            <div class="setting-row">
+                <input type="text" id="presetPathInput" class="setting-input" placeholder="为空则自动搜索 AME 预设...">
+                <button id="presetBrowseBtn" class="btn btn-tiny">浏览</button>
+            </div>
+            <div id="presetStatus" class="setting-status"></div>
+            <div style="font-size:11px;color:#888;margin-top:4px">手动指定后优先使用，否则自动搜索 Presets 目录</div>
+        </div>
+        <div class="setting-group">
+            <label class="setting-label">输出目录</label>
+            <div class="setting-row">
+                <input type="text" id="outputDirInput" class="setting-input" placeholder="导出文件保存目录">
+                <button id="outputBrowseBtn" class="btn btn-tiny">浏览</button>
+            </div>
+            <div id="outputStatus" class="setting-status"></div>
+        </div>
+        <!-- 豆包API配置（仅在选择模式B时需要） -->
+        <div class="setting-group" id="doubaoSettings" style="display:none">
+            <label class="setting-label">豆包API配置</label>
+            <div class="setting-row">
+                <input type="text" id="doubaoAppid" class="setting-input" placeholder="AppID" style="margin-bottom:4px">
+            </div>
+            <div class="setting-row">
+                <input type="password" id="doubaoToken" class="setting-input" placeholder="Access Token">
+            </div>
+            <div style="font-size:11px;color:#888;margin-top:4px">
+                从火山引擎控制台获取，或设置环境变量 DOUBAO_APPID/TOKEN<br>
+                需要开通"音视频字幕生成"服务
+            </div>
+        </div>
+        <div class="settings-actions">
+            <button id="validateBtn" class="btn btn-secondary">验证路径</button>
+            <button id="saveSettingsBtn" class="btn btn-primary">保存设置</button>
+        </div>
+    </div>
+
+    <div class="info-section">
+        <div class="info-row">
+            <span class="label">当前序列:</span>
+            <span class="value" id="sequenceName">未选择</span>
+        </div>
+        <div class="info-row">
+            <span class="label">入点:</span>
+            <span class="value" id="inPoint">--:--:--</span>
+        </div>
+        <div class="info-row">
+            <span class="label">出点:</span>
+            <span class="value" id="outPoint">--:--:--</span>
+        </div>
+        <div class="info-row">
+            <span class="label">时长:</span>
+            <span class="value" id="duration">--:--:--</span>
+        </div>
+    </div>
+
+    <!-- 模式选择 - 移到导出按钮附近，方便切换 -->
+    <div class="mode-section">
+        <div class="mode-label">处理模式:</div>
+        <div class="mode-options">
+            <label class="mode-option">
+                <input type="radio" name="processingMode" value="legacy" id="modeLegacy" checked>
+                <span class="mode-text">模式A：本地Whisper</span>
+            </label>
+            <label class="mode-option">
+                <input type="radio" name="processingMode" value="doubao" id="modeDoubao">
+                <span class="mode-text">模式B：豆包API</span>
+            </label>
+            <label class="mode-option">
+                <input type="radio" name="processingMode" value="ata" id="modeAta">
+                <span class="mode-text">模式C：ATA对齐</span>
+            </label>
+        </div>
+        <div class="mode-hint" id="modeHint">离线处理，无需网络</div>
+    </div>
+
+    <!-- ATA文本输入区域（仅在模式C显示） -->
+    <div id="ataTextSection" class="ata-text-section hidden">
+        <div class="ata-text-label">参考文本（用于音频文本对齐）：</div>
+        <textarea id="ataTextInput" class="ata-textarea" placeholder="请粘贴参考文本，或点击下方按钮加载文本文件...
+
+支持格式：
+- 纯文本 (.txt)
+- SRT字幕文件（会自动清理时间戳）
+- VTT字幕文件（会自动清理时间戳）
+
+文本长度建议与音频内容匹配，以获得最佳对齐效果。"></textarea>
+        <div class="ata-text-actions">
+            <button id="loadTextFileBtn" class="btn btn-small">📄 加载文本文件</button>
+            <span id="ataTextStatus" class="ata-text-status"></span>
+        </div>
+    </div>
+
+    <div class="button-section">
+        <div class="btn-row">
+            <button id="refreshBtn" class="btn btn-secondary" style="flex:1">🔄 刷新</button>
+            <button id="exportBtn" class="btn btn-primary" disabled style="flex:2">📁 导出音频并处理</button>
+        </div>
+        <button id="cancelBtn" class="btn btn-danger hidden">✖ 取消导出</button>
+    </div>
+
+    <div class="status-section">
+        <div id="status" class="status-message"></div>
+    </div>
+
+    <div class="log-section">
+        <h3>📋 处理日志</h3>
+        <div id="logContainer" class="log-container"></div>
+    </div>
+</div>
