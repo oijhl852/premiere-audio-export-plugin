@@ -1317,36 +1317,33 @@ function callPythonPipeline(audioPath) {
         
         var stdoutData = '';
         var stderrData = '';
-        var lastProgressShown = -1;  // 上次显示的进度点
         
-        // 收集标准输出
+        // 实时显示标准输出到日志（不再仅显示进度行）
         pythonProcess.stdout.on('data', function(data) {
-            stdoutData += data.toString();
-            // 实时显示进度信息（只显示关键节点）
-            var lines = data.toString().split('\n');
+            var text = data.toString();
+            stdoutData += text;
+            var lines = text.split('\n');
             for (var i = 0; i < lines.length; i++) {
                 var line = lines[i].trim();
-                // 检测进度行并提取百分比
-                if (line && line.indexOf('%') !== -1) {
-                    var match = line.match(/(\d+)%/);
-                    if (match) {
-                        var progress = parseInt(match[1], 10);
-                        // 只显示关键进度点: 0%, 10%, 20%, ..., 100%
-                        var milestone = Math.floor(progress / 10) * 10;
-                        if (milestone > lastProgressShown) {
-                            lastProgressShown = milestone;
-                            addLog("进度: " + progress + "%", "info");
-                        }
+                if (line) {
+                    // 识别关键日志级别并着色
+                    if (line.indexOf('[ERROR]') !== -1 || line.indexOf('[FAIL]') !== -1) {
+                        addLog(line, "error");
+                    } else if (line.indexOf('[SUCCESS]') !== -1 || line.indexOf('✅') !== -1) {
+                        addLog(line, "success");
+                    } else if (line.indexOf('[WARNING]') !== -1) {
+                        addLog(line, "warning");
+                    } else {
+                        addLog(line, "info");
                     }
                 }
             }
         });
         
-        // 收集错误输出
+        // 实时显示错误输出到日志
         pythonProcess.stderr.on('data', function(data) {
             var text = data.toString();
             stderrData += text;
-            // 实时显示错误输出到日志
             var lines = text.split('\n');
             for (var i = 0; i < lines.length; i++) {
                 var line = lines[i].trim();
@@ -1360,14 +1357,15 @@ function callPythonPipeline(audioPath) {
         pythonProcess.on('close', function(code, signal) {
             addLog("Python 进程已结束，退出码: " + code);
             
-            // 显示 stdout 输出（用于诊断）
-            if (stdoutData) {
-                addLog("Python 输出:", "info");
-                var lines = stdoutData.split('\n');
-                for (var i = 0; i < lines.length && i < 50; i++) {
-                    var line = lines[i].trim();
-                    if (line) {
-                        addLog("  " + line.substring(0, 200));
+            // 退出码非0时，显示最后30行stderr帮助诊断
+            if (code !== 0 && stderrData) {
+                addLog("错误输出（最后30行）:", "error");
+                var errLines = stderrData.split('\n');
+                var start = Math.max(0, errLines.length - 30);
+                for (var j = start; j < errLines.length; j++) {
+                    var errLine = errLines[j].trim();
+                    if (errLine) {
+                        addLog("  " + errLine.substring(0, 200), "error");
                     }
                 }
             }
@@ -1382,16 +1380,6 @@ function callPythonPipeline(audioPath) {
                 if (code === 4294967295 || code === -1) {
                     addLog("提示: 退出码 -1 通常表示 Python 脚本崩溃或缺少依赖", "warning");
                     addLog("请检查: 1) MSST_WebUI 是否正确安装 2) Python 环境是否正常", "warning");
-                }
-                if (stderrData) {
-                    addLog("错误输出:", "error");
-                    var errLines = stderrData.split('\n');
-                    for (var j = 0; j < errLines.length && j < 20; j++) {
-                        var errLine = errLines[j].trim();
-                        if (errLine) {
-                            addLog("  " + errLine.substring(0, 200), "error");
-                        }
-                    }
                 }
                 showStatus("error", "Python 处理失败，请查看日志");
                 setExportRunning(false);
