@@ -320,9 +320,13 @@ function debugSelection() {
         }
         
         var selection = project.selection;
+        var activeSeq = project.activeSequence;
+        
         var result = {
             hasSelection: selection ? selection.length > 0 : false,
-            length: selection ? selection.length : 0,
+            selectionLength: selection ? selection.length : 0,
+            hasActiveSequence: activeSeq !== null,
+            activeSequenceName: activeSeq ? activeSeq.name : null,
             items: []
         };
         
@@ -343,7 +347,7 @@ function debugSelection() {
     }
 }
 
-// 获取素材箱中选中的所有序列
+// 获取选中的序列（支持项目面板和时间线两种方式）
 function getSelectedSequences() {
     try {
         var project = app.project;
@@ -351,63 +355,52 @@ function getSelectedSequences() {
             return JSON.stringify({ success: false, error: "未找到项目" });
         }
         
-        var selection = project.selection;
-        if (!selection || selection.length === 0) {
-            return JSON.stringify({ success: false, error: "未选中任何序列，请先在项目面板中选中序列", debug: "selection.length = 0" });
-        }
-        
         var selectedSequences = [];
         
-        for (var i = 0; i < selection.length; i++) {
-            var item = selection[i];
-            
-            // 检查是否是 ProjectItem（项目面板中的项目）
-            // 然后尝试获取其关联的序列
-            var sequence = null;
-            var name = "";
-            var trackCount = 0;
-            
-            // 方式1: 直接是 Sequence 对象
-            if (item instanceof Sequence) {
-                sequence = item;
-                name = sequence.name;
-                trackCount = sequence.audioTracks.length;
-            }
-            // 方式2: 是 ProjectItem，需要获取其关联的序列
-            else if (item && item.type === "Sequence") {
-                // ProjectItem 的 type 属性可能是 "Sequence"
-                sequence = item;
-                name = sequence.name;
-                trackCount = sequence.audioTracks.length;
-            }
-            // 方式3: 通过 getSequence() 方法获取
-            else if (item && typeof item.getSequence === "function") {
-                sequence = item.getSequence();
+        // 方式1: 获取项目面板选中的序列
+        var selection = project.selection;
+        if (selection && selection.length > 0) {
+            for (var i = 0; i < selection.length; i++) {
+                var item = selection[i];
+                var sequence = null;
+                
+                // 直接是 Sequence
+                if (item instanceof Sequence) {
+                    sequence = item;
+                }
+                // 通过 getSequence() 获取
+                else if (item && typeof item.getSequence === "function") {
+                    sequence = item.getSequence();
+                }
+                
                 if (sequence) {
-                    name = sequence.name;
-                    trackCount = sequence.audioTracks.length;
+                    selectedSequences.push({
+                        id: sequence.sequenceID,
+                        name: sequence.name,
+                        trackCount: sequence.audioTracks.length,
+                        source: "selection"
+                    });
                 }
             }
-            
-            if (sequence) {
+        }
+        
+        // 方式2: 如果没有选中任何序列，尝试获取时间线当前序列
+        if (selectedSequences.length === 0) {
+            var activeSeq = project.activeSequence;
+            if (activeSeq) {
                 selectedSequences.push({
-                    id: sequence.sequenceID,
-                    name: name,
-                    trackCount: trackCount
+                    id: activeSeq.sequenceID,
+                    name: activeSeq.name,
+                    trackCount: activeSeq.audioTracks.length,
+                    source: "activeSequence"
                 });
             }
         }
         
         if (selectedSequences.length === 0) {
-            // 提供更多调试信息
-            var debugInfo = "选中类型: ";
-            for (var i = 0; i < Math.min(selection.length, 3); i++) {
-                debugInfo += selection[i].constructor.name + ", ";
-            }
             return JSON.stringify({ 
                 success: false, 
-                error: "未选中序列，请确保选中的是序列而非素材箱", 
-                debug: debugInfo 
+                error: "请在项目面板或时间线中选中序列" 
             });
         }
         
@@ -442,8 +435,7 @@ function getLastTwoAudioTracksMuteState(sequence) {
     };
 }
 
-// 静音/取消静音素材箱中选中序列的最后两个音频轨道
-// 返回操作结果和新的静音状态
+// 静音/取消静音选中序列的最后两个音频轨道（支持项目面板和时间线）
 function toggleMuteLastTwoAudioTracks(action) {
     try {
         var project = app.project;
@@ -451,45 +443,52 @@ function toggleMuteLastTwoAudioTracks(action) {
             return JSON.stringify({ success: false, error: "未找到项目" });
         }
         
-        var selection = project.selection;
-        if (!selection || selection.length === 0) {
-            return JSON.stringify({ success: false, error: "未选中任何序列" });
-        }
-        
-        var results = [];
+        var validSequences = [];
         var targetMuteState = null;
-        
-        // 第一遍：检查所有选中序列的静音状态
         var allMuted = true;
         var allUnmuted = true;
-        var validSequences = [];
         
-        for (var i = 0; i < selection.length; i++) {
-            var item = selection[i];
-            var sequence = null;
-            
-            // 尝试获取序列
-            if (item instanceof Sequence) {
-                sequence = item;
-            }
-            else if (item && typeof item.getSequence === "function") {
-                sequence = item.getSequence();
-            }
-            
-            if (sequence) {
-                validSequences.push(sequence);
-                var state = getLastTwoAudioTracksMuteState(sequence);
-                if (!state.last || !state.secondLast) {
-                    allMuted = false;
+        // 方式1: 项目面板选中项
+        var selection = project.selection;
+        if (selection && selection.length > 0) {
+            for (var i = 0; i < selection.length; i++) {
+                var item = selection[i];
+                var sequence = null;
+                
+                if (item instanceof Sequence) {
+                    sequence = item;
                 }
-                if (state.last || state.secondLast) {
-                    allUnmuted = false;
+                else if (item && typeof item.getSequence === "function") {
+                    sequence = item.getSequence();
                 }
+                
+                if (sequence) {
+                    validSequences.push(sequence);
+                }
+            }
+        }
+        
+        // 方式2: 时间线当前序列
+        if (validSequences.length === 0) {
+            var activeSeq = project.activeSequence;
+            if (activeSeq) {
+                validSequences.push(activeSeq);
             }
         }
         
         if (validSequences.length === 0) {
-            return JSON.stringify({ success: false, error: "未选中有效的序列" });
+            return JSON.stringify({ success: false, error: "请在项目面板或时间线中选中序列" });
+        }
+        
+        // 检查静音状态
+        for (var i = 0; i < validSequences.length; i++) {
+            var state = getLastTwoAudioTracksMuteState(validSequences[i]);
+            if (!state.last || !state.secondLast) {
+                allMuted = false;
+            }
+            if (state.last || state.secondLast) {
+                allUnmuted = false;
+            }
         }
         
         // 确定目标状态
@@ -499,25 +498,21 @@ function toggleMuteLastTwoAudioTracks(action) {
             targetMuteState = true;
         }
         
-        // 第二遍：执行静音/取消静音操作
+        // 执行静音操作
+        var results = [];
         for (var i = 0; i < validSequences.length; i++) {
             var seq = validSequences[i];
             var audioTracks = seq.audioTracks;
             var trackCount = audioTracks.length;
             
-            // 静音最后一个轨道
             if (trackCount >= 1) {
                 audioTracks[trackCount - 1].muted = targetMuteState;
             }
-            // 静音倒数第二个轨道
             if (trackCount >= 2) {
                 audioTracks[trackCount - 2].muted = targetMuteState;
             }
             
-            results.push({
-                name: seq.name,
-                muted: targetMuteState
-            });
+            results.push({ name: seq.name, muted: targetMuteState });
         }
         
         var actionText = targetMuteState ? "静音" : "取消静音";
@@ -536,7 +531,7 @@ function toggleMuteLastTwoAudioTracks(action) {
     }
 }
 
-// 获取当前静音状态摘要（用于UI显示）
+// 获取当前静音状态摘要（支持项目面板和时间线）
 function getMuteStateSummary() {
     try {
         var project = app.project;
@@ -544,41 +539,54 @@ function getMuteStateSummary() {
             return JSON.stringify({ success: false, error: "未找到项目" });
         }
         
-        var selection = project.selection;
-        if (!selection || selection.length === 0) {
-            return JSON.stringify({ success: false, error: "未选中任何序列" });
-        }
-        
         var allMuted = true;
         var allUnmuted = true;
         var selectedCount = 0;
+        var sequences = [];
         
-        for (var i = 0; i < selection.length; i++) {
-            var item = selection[i];
-            var sequence = null;
-            
-            // 尝试获取序列
-            if (item instanceof Sequence) {
-                sequence = item;
-            }
-            else if (item && typeof item.getSequence === "function") {
-                sequence = item.getSequence();
-            }
-            
-            if (sequence) {
-                selectedCount++;
-                var state = getLastTwoAudioTracksMuteState(sequence);
-                if (!state.last || !state.secondLast) {
-                    allMuted = false;
+        // 方式1: 项目面板选中项
+        var selection = project.selection;
+        if (selection && selection.length > 0) {
+            for (var i = 0; i < selection.length; i++) {
+                var item = selection[i];
+                var sequence = null;
+                
+                if (item instanceof Sequence) {
+                    sequence = item;
                 }
-                if (state.last || state.secondLast) {
-                    allUnmuted = false;
+                else if (item && typeof item.getSequence === "function") {
+                    sequence = item.getSequence();
                 }
+                
+                if (sequence) {
+                    selectedCount++;
+                    sequences.push(sequence);
+                }
+            }
+        }
+        
+        // 方式2: 时间线当前序列
+        if (selectedCount === 0) {
+            var activeSeq = project.activeSequence;
+            if (activeSeq) {
+                selectedCount = 1;
+                sequences.push(activeSeq);
             }
         }
         
         if (selectedCount === 0) {
-            return JSON.stringify({ success: false, error: "未选中有效的序列" });
+            return JSON.stringify({ success: false, error: "未选中任何序列" });
+        }
+        
+        // 检查静音状态
+        for (var i = 0; i < sequences.length; i++) {
+            var state = getLastTwoAudioTracksMuteState(sequences[i]);
+            if (!state.last || !state.secondLast) {
+                allMuted = false;
+            }
+            if (state.last || state.secondLast) {
+                allUnmuted = false;
+            }
         }
         
         var summary = "";
