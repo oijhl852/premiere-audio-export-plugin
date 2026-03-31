@@ -341,6 +341,22 @@ def main():
         print(f"[ERROR] 输入文件不存在: {args.input}", flush=True)
         sys.exit(1)
     
+    # 处理 --text 参数：可能是文件路径，也可能是直接传递的文本内容
+    # 如果不是有效文件路径，且长度较长（>50字符），则认为是直接文本内容，需要保存到临时文件
+    text_file = args.text
+    if not os.path.isfile(args.text) and len(args.text) > 50:
+        print(f"[INFO] 检测到直接文本内容（{len(args.text)}字符），保存到临时文件...", flush=True)
+        # 保存到临时文件
+        import tempfile
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', suffix='.txt', delete=False) as tf:
+            tf.write(args.text)
+            text_file = tf.name
+        print(f"[INFO] 临时文本文件: {text_file}", flush=True)
+    
+    if not os.path.isfile(text_file):
+        print(f"[ERROR] 参考文本文件不存在: {text_file}", flush=True)
+        sys.exit(1)
+    
     if not all([args.appid, args.token]):
         print("[ERROR] ATA模式需要 --appid 和 --token 参数", flush=True)
         print("[ERROR] 可以通过环境变量设置: DOUBAO_APPID, DOUBAO_TOKEN", flush=True)
@@ -353,9 +369,9 @@ def main():
     print("=" * 60, flush=True)
     print(f"[INFO] 输入文件: {args.input}", flush=True)
     print(f"[INFO] 输出目录: {args.output}", flush=True)
-    print(f"[INFO] 参考文本: {args.text}", flush=True)
+    print(f"[INFO] 参考文本: {text_file[:100] if len(text_file) > 100 else text_file}...", flush=True)
     
-    success = run_ata_mode(args.input, args.output, args.text, args.appid, args.token)
+    success = run_ata_mode(args.input, args.output, text_file, args.appid, args.token)
     
     if success:
         print("\n" + "=" * 60, flush=True)
