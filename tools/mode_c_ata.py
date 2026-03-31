@@ -26,6 +26,11 @@ import time
 from pathlib import Path
 from typing import Optional, List, Dict
 
+# 将 tools 目录添加到 Python 路径，以便导入 processor_utils
+_tools_dir = os.path.dirname(os.path.abspath(__file__))
+if _tools_dir not in sys.path:
+    sys.path.insert(0, _tools_dir)
+
 # 导入公共工具
 from processor_utils import find_msst_root, find_workenv_python, ensure_dir, save_srt, setup_ffmpeg_env, run_msst_only
 
