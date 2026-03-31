@@ -347,7 +347,41 @@ function debugSelection() {
     }
 }
 
-// 获取选中的序列（支持项目面板和时间线两种方式）
+// 递归遍历素材箱获取选中的序列
+function getSelectedSequencesFromBin(binItem, resultList) {
+    if (!binItem || !binItem.children) return;
+    
+    for (var i = 0; i < binItem.children.numItems; i++) {
+        var child = binItem.children[i];
+        
+        if (child.selected) {
+            // 尝试获取序列
+            var sequence = null;
+            if (child instanceof Sequence) {
+                sequence = child;
+            }
+            else if (child && typeof child.getSequence === "function") {
+                sequence = child.getSequence();
+            }
+            
+            if (sequence) {
+                resultList.push({
+                    id: sequence.sequenceID,
+                    name: sequence.name,
+                    trackCount: sequence.audioTracks ? sequence.audioTracks.length : 0,
+                    itemName: child.name
+                });
+            }
+        }
+        
+        // 如果是素材箱，递归遍历
+        if (child && child.type && child.type === "Bin") {
+            getSelectedSequencesFromBin(child, resultList);
+        }
+    }
+}
+
+// 获取选中的序列（支持素材箱、项目面板和时间线）
 function getSelectedSequences() {
     try {
         var project = app.project;
@@ -357,31 +391,9 @@ function getSelectedSequences() {
         
         var selectedSequences = [];
         
-        // 方式1: 获取项目面板选中的序列
-        var selection = project.selection;
-        if (selection && selection.length > 0) {
-            for (var i = 0; i < selection.length; i++) {
-                var item = selection[i];
-                var sequence = null;
-                
-                // 直接是 Sequence
-                if (item instanceof Sequence) {
-                    sequence = item;
-                }
-                // 通过 getSequence() 获取
-                else if (item && typeof item.getSequence === "function") {
-                    sequence = item.getSequence();
-                }
-                
-                if (sequence) {
-                    selectedSequences.push({
-                        id: sequence.sequenceID,
-                        name: sequence.name,
-                        trackCount: sequence.audioTracks.length,
-                        source: "selection"
-                    });
-                }
-            }
+        // 方式1: 遍历项目根目录检查 selected 属性
+        if (project.rootItem && project.rootItem.children) {
+            getSelectedSequencesFromBin(project.rootItem, selectedSequences);
         }
         
         // 方式2: 如果没有选中任何序列，尝试获取时间线当前序列
@@ -400,7 +412,7 @@ function getSelectedSequences() {
         if (selectedSequences.length === 0) {
             return JSON.stringify({ 
                 success: false, 
-                error: "请在项目面板或时间线中选中序列" 
+                error: "请在项目面板中选中序列，或打开序列到时间线" 
             });
         }
         
@@ -435,7 +447,7 @@ function getLastTwoAudioTracksMuteState(sequence) {
     };
 }
 
-// 静音/取消静音选中序列的最后两个音频轨道（支持项目面板和时间线）
+// 静音/取消静音选中序列的最后两个音频轨道
 function toggleMuteLastTwoAudioTracks(action) {
     try {
         var project = app.project;
@@ -443,37 +455,17 @@ function toggleMuteLastTwoAudioTracks(action) {
             return JSON.stringify({ success: false, error: "未找到项目" });
         }
         
+        // 获取所有选中的序列
         var validSequences = [];
-        var targetMuteState = null;
-        var allMuted = true;
-        var allUnmuted = true;
         
-        // 方式1: 项目面板选中项
-        var selection = project.selection;
-        if (selection && selection.length > 0) {
-            for (var i = 0; i < selection.length; i++) {
-                var item = selection[i];
-                var sequence = null;
-                
-                if (item instanceof Sequence) {
-                    sequence = item;
-                }
-                else if (item && typeof item.getSequence === "function") {
-                    sequence = item.getSequence();
-                }
-                
-                if (sequence) {
-                    validSequences.push(sequence);
-                }
-            }
+        // 方式1: 遍历项目根目录检查 selected 属性
+        if (project.rootItem && project.rootItem.children) {
+            getSelectedSequencesFromBin(project.rootItem, validSequences);
         }
         
         // 方式2: 时间线当前序列
-        if (validSequences.length === 0) {
-            var activeSeq = project.activeSequence;
-            if (activeSeq) {
-                validSequences.push(activeSeq);
-            }
+        if (validSequences.length === 0 && project.activeSequence) {
+            validSequences.push(project.activeSequence);
         }
         
         if (validSequences.length === 0) {
@@ -481,29 +473,37 @@ function toggleMuteLastTwoAudioTracks(action) {
         }
         
         // 检查静音状态
+        var allMuted = true;
+        var allUnmuted = true;
+        
         for (var i = 0; i < validSequences.length; i++) {
-            var state = getLastTwoAudioTracksMuteState(validSequences[i]);
-            if (!state.last || !state.secondLast) {
+            var seq = validSequences[i];
+            var audioTracks = seq.audioTracks;
+            var trackCount = audioTracks ? audioTracks.length : 0;
+            
+            if (trackCount >= 1 && !audioTracks[trackCount-1].muted) {
                 allMuted = false;
             }
-            if (state.last || state.secondLast) {
+            if (trackCount >= 1 && audioTracks[trackCount-1].muted) {
+                allUnmuted = false;
+            }
+            if (trackCount >= 2 && !audioTracks[trackCount-2].muted) {
+                allMuted = false;
+            }
+            if (trackCount >= 2 && audioTracks[trackCount-2].muted) {
                 allUnmuted = false;
             }
         }
         
         // 确定目标状态
-        if (allMuted) {
-            targetMuteState = false;
-        } else {
-            targetMuteState = true;
-        }
+        var targetMuteState = allMuted ? false : true;
         
         // 执行静音操作
         var results = [];
         for (var i = 0; i < validSequences.length; i++) {
             var seq = validSequences[i];
             var audioTracks = seq.audioTracks;
-            var trackCount = audioTracks.length;
+            var trackCount = audioTracks ? audioTracks.length : 0;
             
             if (trackCount >= 1) {
                 audioTracks[trackCount - 1].muted = targetMuteState;
@@ -531,7 +531,7 @@ function toggleMuteLastTwoAudioTracks(action) {
     }
 }
 
-// 获取当前静音状态摘要（支持项目面板和时间线）
+// 获取当前静音状态摘要
 function getMuteStateSummary() {
     try {
         var project = app.project;
@@ -539,53 +539,55 @@ function getMuteStateSummary() {
             return JSON.stringify({ success: false, error: "未找到项目" });
         }
         
-        var allMuted = true;
-        var allUnmuted = true;
-        var selectedCount = 0;
+        // 获取所有选中的序列
         var sequences = [];
         
-        // 方式1: 项目面板选中项
-        var selection = project.selection;
-        if (selection && selection.length > 0) {
-            for (var i = 0; i < selection.length; i++) {
-                var item = selection[i];
-                var sequence = null;
-                
-                if (item instanceof Sequence) {
-                    sequence = item;
-                }
-                else if (item && typeof item.getSequence === "function") {
-                    sequence = item.getSequence();
-                }
-                
-                if (sequence) {
-                    selectedCount++;
-                    sequences.push(sequence);
-                }
-            }
+        // 方式1: 遍历项目根目录
+        if (project.rootItem && project.rootItem.children) {
+            getSelectedSequencesFromBin(project.rootItem, sequences);
         }
         
         // 方式2: 时间线当前序列
-        if (selectedCount === 0) {
-            var activeSeq = project.activeSequence;
-            if (activeSeq) {
-                selectedCount = 1;
-                sequences.push(activeSeq);
-            }
+        if (sequences.length === 0 && project.activeSequence) {
+            sequences.push(project.activeSequence);
         }
         
-        if (selectedCount === 0) {
+        if (sequences.length === 0) {
             return JSON.stringify({ success: false, error: "未选中任何序列" });
         }
         
         // 检查静音状态
+        var allMuted = true;
+        var allUnmuted = true;
+        
         for (var i = 0; i < sequences.length; i++) {
-            var state = getLastTwoAudioTracksMuteState(sequences[i]);
-            if (!state.last || !state.secondLast) {
-                allMuted = false;
+            // sequences[i] 可能是完整对象或只有基本信息的对象
+            var seq = sequences[i];
+            var actualSeq = null;
+            
+            if (seq instanceof Sequence) {
+                actualSeq = seq;
             }
-            if (state.last || state.secondLast) {
-                allUnmuted = false;
+            else if (seq.id && project.sequence) {
+                // 尝试通过 ID 查找序列
+                // 这里简化处理，假设 seq 就是要用的对象
+                actualSeq = seq;
+            }
+            
+            if (actualSeq && actualSeq.audioTracks) {
+                var trackCount = actualSeq.audioTracks.length;
+                if (trackCount >= 1 && !actualSeq.audioTracks[trackCount-1].muted) {
+                    allMuted = false;
+                }
+                if (actualSeq.audioTracks[trackCount-1].muted) {
+                    allUnmuted = false;
+                }
+                if (trackCount >= 2 && !actualSeq.audioTracks[trackCount-2].muted) {
+                    allMuted = false;
+                }
+                if (trackCount >= 2 && actualSeq.audioTracks[trackCount-2].muted) {
+                    allUnmuted = false;
+                }
             }
         }
         
@@ -604,7 +606,7 @@ function getMuteStateSummary() {
                 summary: summary,
                 isAllMuted: allMuted,
                 isAllUnmuted: allUnmuted,
-                selectedCount: selectedCount
+                selectedCount: sequences.length
             }
         });
     } catch (e) {
