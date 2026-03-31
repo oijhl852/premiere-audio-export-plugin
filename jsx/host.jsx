@@ -321,22 +321,62 @@ function getSelectedSequences() {
         
         var selection = project.selection;
         if (!selection || selection.length === 0) {
-            return JSON.stringify({ success: false, error: "未选中任何序列，请在素材箱中选中序列" });
+            return JSON.stringify({ success: false, error: "未选中任何序列，请先在项目面板中选中序列", debug: "selection.length = 0" });
         }
         
         var selectedSequences = [];
+        
         for (var i = 0; i < selection.length; i++) {
-            if (selection[i] instanceof Sequence) {
+            var item = selection[i];
+            
+            // 检查是否是 ProjectItem（项目面板中的项目）
+            // 然后尝试获取其关联的序列
+            var sequence = null;
+            var name = "";
+            var trackCount = 0;
+            
+            // 方式1: 直接是 Sequence 对象
+            if (item instanceof Sequence) {
+                sequence = item;
+                name = sequence.name;
+                trackCount = sequence.audioTracks.length;
+            }
+            // 方式2: 是 ProjectItem，需要获取其关联的序列
+            else if (item && item.type === "Sequence") {
+                // ProjectItem 的 type 属性可能是 "Sequence"
+                sequence = item;
+                name = sequence.name;
+                trackCount = sequence.audioTracks.length;
+            }
+            // 方式3: 通过 getSequence() 方法获取
+            else if (item && typeof item.getSequence === "function") {
+                sequence = item.getSequence();
+                if (sequence) {
+                    name = sequence.name;
+                    trackCount = sequence.audioTracks.length;
+                }
+            }
+            
+            if (sequence) {
                 selectedSequences.push({
-                    id: selection[i].sequenceID,
-                    name: selection[i].name,
-                    trackCount: selection[i].audioTracks.length
+                    id: sequence.sequenceID,
+                    name: name,
+                    trackCount: trackCount
                 });
             }
         }
         
         if (selectedSequences.length === 0) {
-            return JSON.stringify({ success: false, error: "未选中任何序列，请确保在素材箱中选中了序列" });
+            // 提供更多调试信息
+            var debugInfo = "选中类型: ";
+            for (var i = 0; i < Math.min(selection.length, 3); i++) {
+                debugInfo += selection[i].constructor.name + ", ";
+            }
+            return JSON.stringify({ 
+                success: false, 
+                error: "未选中序列，请确保选中的是序列而非素材箱", 
+                debug: debugInfo 
+            });
         }
         
         return JSON.stringify({
@@ -385,15 +425,28 @@ function toggleMuteLastTwoAudioTracks(action) {
         }
         
         var results = [];
-        var targetMuteState = null;  // 需要设置的目标状态
+        var targetMuteState = null;
         
         // 第一遍：检查所有选中序列的静音状态
         var allMuted = true;
         var allUnmuted = true;
+        var validSequences = [];
         
         for (var i = 0; i < selection.length; i++) {
-            if (selection[i] instanceof Sequence) {
-                var state = getLastTwoAudioTracksMuteState(selection[i]);
+            var item = selection[i];
+            var sequence = null;
+            
+            // 尝试获取序列
+            if (item instanceof Sequence) {
+                sequence = item;
+            }
+            else if (item && typeof item.getSequence === "function") {
+                sequence = item.getSequence();
+            }
+            
+            if (sequence) {
+                validSequences.push(sequence);
+                var state = getLastTwoAudioTracksMuteState(sequence);
                 if (!state.last || !state.secondLast) {
                     allMuted = false;
                 }
@@ -403,10 +456,11 @@ function toggleMuteLastTwoAudioTracks(action) {
             }
         }
         
+        if (validSequences.length === 0) {
+            return JSON.stringify({ success: false, error: "未选中有效的序列" });
+        }
+        
         // 确定目标状态
-        // 如果都静音了 → 取消静音
-        // 如果都没静音 → 静音
-        // 如果混合状态 → 静音（统一状态）
         if (allMuted) {
             targetMuteState = false;
         } else {
@@ -414,29 +468,24 @@ function toggleMuteLastTwoAudioTracks(action) {
         }
         
         // 第二遍：执行静音/取消静音操作
-        var processedCount = 0;
-        for (var i = 0; i < selection.length; i++) {
-            if (selection[i] instanceof Sequence) {
-                var seq = selection[i];
-                var audioTracks = seq.audioTracks;
-                var trackCount = audioTracks.length;
-                
-                // 静音最后一个轨道
-                if (trackCount >= 1) {
-                    audioTracks[trackCount - 1].muted = targetMuteState;
-                }
-                // 静音倒数第二个轨道
-                if (trackCount >= 2) {
-                    audioTracks[trackCount - 2].muted = targetMuteState;
-                }
-                
-                processedCount++;
-                
-                results.push({
-                    name: seq.name,
-                    muted: targetMuteState
-                });
+        for (var i = 0; i < validSequences.length; i++) {
+            var seq = validSequences[i];
+            var audioTracks = seq.audioTracks;
+            var trackCount = audioTracks.length;
+            
+            // 静音最后一个轨道
+            if (trackCount >= 1) {
+                audioTracks[trackCount - 1].muted = targetMuteState;
             }
+            // 静音倒数第二个轨道
+            if (trackCount >= 2) {
+                audioTracks[trackCount - 2].muted = targetMuteState;
+            }
+            
+            results.push({
+                name: seq.name,
+                muted: targetMuteState
+            });
         }
         
         var actionText = targetMuteState ? "静音" : "取消静音";
@@ -446,7 +495,7 @@ function toggleMuteLastTwoAudioTracks(action) {
             data: {
                 action: actionText,
                 targetState: targetMuteState,
-                processedCount: processedCount,
+                processedCount: validSequences.length,
                 results: results
             }
         });
@@ -470,19 +519,34 @@ function getMuteStateSummary() {
         
         var allMuted = true;
         var allUnmuted = true;
-        var totalTracks = 0;
+        var selectedCount = 0;
         
         for (var i = 0; i < selection.length; i++) {
-            if (selection[i] instanceof Sequence) {
-                var state = getLastTwoAudioTracksMuteState(selection[i]);
+            var item = selection[i];
+            var sequence = null;
+            
+            // 尝试获取序列
+            if (item instanceof Sequence) {
+                sequence = item;
+            }
+            else if (item && typeof item.getSequence === "function") {
+                sequence = item.getSequence();
+            }
+            
+            if (sequence) {
+                selectedCount++;
+                var state = getLastTwoAudioTracksMuteState(sequence);
                 if (!state.last || !state.secondLast) {
                     allMuted = false;
                 }
                 if (state.last || state.secondLast) {
                     allUnmuted = false;
                 }
-                totalTracks += state.trackCount;
             }
+        }
+        
+        if (selectedCount === 0) {
+            return JSON.stringify({ success: false, error: "未选中有效的序列" });
         }
         
         var summary = "";
@@ -500,7 +564,7 @@ function getMuteStateSummary() {
                 summary: summary,
                 isAllMuted: allMuted,
                 isAllUnmuted: allUnmuted,
-                selectedCount: selection.length
+                selectedCount: selectedCount
             }
         });
     } catch (e) {
