@@ -68,22 +68,31 @@ class DoubaoATAAPI:
             with open(audio_path, 'rb') as f:
                 audio_data = f.read()
             
-            # 按照用户提供的curl示例：
-            # - 使用 url 字段传递远程音频URL
-            # - 注意：本地文件需要先上传到可访问的URL
-            # - 由于我们需要支持本地文件，尝试使用 file 字段
+            # 检查音频URL是否为远程可访问的HTTPS URL
+            # ATA API需要远程URL，因为豆包服务器需要能够下载音频
+            is_remote_url = audio_path.startswith('http://') or audio_path.startswith('https://')
             
-            # 首先尝试：将本地音频路径作为 file URL
-            import pathlib
-            audio_path_abs = str(pathlib.Path(audio_path).resolve())
-            local_url = f"file:///{audio_path_abs.replace(os.sep, '/')}"
-            
-            # 构建请求体（JSON格式）
-            payload = {
-                "appid": self.appid,
-                "audio_text": reference_text,
-                "url": local_url,  # 使用本地文件URL
-            }
+            if is_remote_url:
+                # 使用远程URL
+                payload = {
+                    "appid": self.appid,
+                    "audio_text": reference_text,
+                    "url": audio_path,
+                }
+            else:
+                # 本地文件：尝试使用 file:// URL 格式
+                # 注意：豆包服务器可能无法访问本地file:// URL
+                # 如果失败，可能需要先上传到远程服务器
+                import pathlib
+                audio_path_abs = str(pathlib.Path(audio_path).resolve())
+                local_url = f"file:///{audio_path_abs.replace(os.sep, '/')}"
+                payload = {
+                    "appid": self.appid,
+                    "audio_text": reference_text,
+                    "url": local_url,
+                }
+                print(f"[WARNING] 使用本地文件URL，豆包服务器可能无法访问", flush=True)
+                print(f"[WARNING] 如果失败，请将音频上传到HTTPS服务器并使用远程URL", flush=True)
             
             submit_url = f"{self.base_url}/submit?caption_type=speech"
             
@@ -96,10 +105,13 @@ class DoubaoATAAPI:
             print(f"[INFO] 音频文件: {audio_path}", flush=True)
             print(f"[INFO] 音频大小: {len(audio_data) / 1024 / 1024:.2f} MB", flush=True)
             print(f"[INFO] 参考文本长度: {len(reference_text)} 字符", flush=True)
-            print(f"[INFO] 使用URL: {local_url}", flush=True)
+            print(f"[INFO] appid: {self.appid}", flush=True)
             
             # JSON序列化和编码
             payload_json = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+            
+            print(f"[DEBUG] 提交URL: {submit_url}", flush=True)
+            print(f"[DEBUG] 请求体: {payload}", flush=True)
             
             req = urllib.request.Request(
                 submit_url,
