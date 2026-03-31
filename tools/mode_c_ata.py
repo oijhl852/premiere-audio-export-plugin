@@ -57,55 +57,33 @@ class DoubaoATAAPI:
         
         Returns:
             任务ID，失败返回None
+        """
         try:
             import urllib.request
             import urllib.error
-            import io
+            import urllib.parse
+            import json
             
             # 读取音频文件
             with open(audio_path, 'rb') as f:
                 audio_data = f.read()
             
-            # 构建 multipart/form-data 请求
-            # 按照官方案例：参考文本通过 files['audio-text'] 传递
-            boundary = '----WebKitFormBoundary' + os.urandom(16).hex()
+            # 按照用户提供的curl示例，使用JSON格式
+            # 注意：音频通过 base64 编码传递，或者使用 url 参数指向远程音频
+            import base64
+            audio_base64 = base64.b64encode(audio_data).decode('utf-8')
             
-            # 构建请求体
-            body_parts = []
+            # 构建请求体（JSON格式）
+            payload = {
+                "audio_text": reference_text,
+                "data": audio_base64  # base64编码的音频数据
+            }
             
-            # 添加 appid 参数
-            body_parts.append(f'--{boundary}\r\n'.encode())
-            body_parts.append(b'Content-Disposition: form-data; name="appid"\r\n\r\n')
-            body_parts.append(f'{self.appid}\r\n'.encode())
-            
-            # 添加 caption_type 参数
-            body_parts.append(f'--{boundary}\r\n'.encode())
-            body_parts.append(b'Content-Disposition: form-data; name="caption_type"\r\n\r\n')
-            body_parts.append(b'speech\r\n')
-            
-            # 添加参考文本（通过 audio-text 字段）
-            body_parts.append(f'--{boundary}\r\n'.encode())
-            body_parts.append('Content-Disposition: form-data; name="audio-text"\r\n\r\n'.encode())
-            body_parts.append(f'{reference_text}\r\n'.encode())
-            
-            # 添加音频文件
-            body_parts.append(f'--{boundary}\r\n'.encode())
-            audio_filename = os.path.basename(audio_path)
-            body_parts.append(f'Content-Disposition: form-data; name="data"; filename="{audio_filename}"\r\n'.encode())
-            body_parts.append(b'Content-Type: audio/mp3\r\n\r\n')
-            body_parts.append(audio_data)
-            body_parts.append(b'\r\n')
-            
-            # 结束边界
-            body_parts.append(f'--{boundary}--\r\n'.encode())
-            
-            body = b''.join(body_parts)
-            
-            submit_url = f"{self.base_url}/submit"
+            submit_url = f"{self.base_url}/submit?caption_type=speech"
             
             headers = {
-                "Content-Type": f"multipart/form-data; boundary={boundary}",
-                "Authorization": f"Bearer; {self.token}",
+                "Content-Type": "application/json",
+                "x-api-key": self.token,  # 使用 x-api-key 认证
             }
             
             print(f"[INFO] 提交ATA对齐任务...", flush=True)
@@ -113,15 +91,41 @@ class DoubaoATAAPI:
             print(f"[INFO] 音频大小: {len(audio_data) / 1024 / 1024:.2f} MB", flush=True)
             print(f"[INFO] 参考文本长度: {len(reference_text)} 字符", flush=True)
             
+            # JSON序列化和编码
+            payload_json = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+            
             req = urllib.request.Request(
                 submit_url,
-                data=body,
+                data=payload_json,
                 headers=headers,
                 method='POST'
             )
             
             try:
-                with urllib.request.urlopen(req, timeout=60) as response:
+                with urllib.request.urlopen(req, timeout=120) as response:
+                    response_data = response.read().decode('utf-8')
+                    print(f"[DEBUG] 提交响应: {response_data}", flush=True)
+                    
+                    result = json.loads(response_data)
+                    if result.get("message") == "Success":
+                        job_id = result.get("id")
+                        print(f"[INFO] 任务提交成功，任务ID: {job_id}", flush=True)
+                        return job_id
+                    else:
+                        print(f"[ERROR] 任务提交失败: {result}", flush=True)
+                        return None
+            except urllib.error.HTTPError as e:
+                # 读取错误响应体以获取详细错误信息
+                error_body = e.read().decode('utf-8', errors='replace')
+                print(f"[ERROR] HTTP {e.code} 错误: {e.reason}", flush=True)
+                print(f"[ERROR] 错误响应体: {error_body}", flush=True)
+                return None
+                
+        except Exception as e:
+            print(f"[ERROR] 提交任务时发生异常: {e}", flush=True)
+            import traceback
+            print(traceback.format_exc(), flush=True)
+            return None
                     response_data = response.read().decode('utf-8')
                     print(f"[DEBUG] 提交响应: {response_data}", flush=True)
                     
@@ -163,6 +167,7 @@ class DoubaoATAAPI:
             
             params = {
                 "id": job_id,
+                "appid": self.appid,
             }
             
             if not blocking:
