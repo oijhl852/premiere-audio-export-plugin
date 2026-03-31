@@ -61,29 +61,51 @@ class DoubaoATAAPI:
         try:
             import urllib.request
             import urllib.parse
+            import io
             
             # 读取音频文件
             with open(audio_path, 'rb') as f:
                 audio_data = f.read()
             
-            # 构建请求参数 - ATA模式
-            # 注意：参考文本通过 URL 参数传递（URL 编码支持中文），
-            # 不能放在 HTTP header 中（header 只支持 Latin-1 编码）
-            params = {
-                "appid": self.appid,
-                "language": "zh-CN",
-                "use_itn": "True",
-                "caption_type": "speech",
-                "max_lines": "1",
-                "words_per_line": "15",
-                "alignment": "true",  # 启用对齐模式
-                "reference_text": reference_text,  # 参考文本通过 URL 参数传递
-            }
+            # 构建 multipart/form-data 请求
+            # 按照官方案例：参考文本通过 files['audio-text'] 传递
+            boundary = '----WebKitFormBoundary' + os.urandom(16).hex()
             
-            submit_url = f"{self.base_url}/submit?{urllib.parse.urlencode(params)}"
+            # 构建请求体
+            body_parts = []
+            
+            # 添加 appid 参数
+            body_parts.append(f'--{boundary}\r\n'.encode())
+            body_parts.append(b'Content-Disposition: form-data; name="appid"\r\n\r\n')
+            body_parts.append(f'{self.appid}\r\n'.encode())
+            
+            # 添加 caption_type 参数
+            body_parts.append(f'--{boundary}\r\n'.encode())
+            body_parts.append(b'Content-Disposition: form-data; name="caption_type"\r\n\r\n')
+            body_parts.append(b'speech\r\n')
+            
+            # 添加参考文本（通过 audio-text 字段）
+            body_parts.append(f'--{boundary}\r\n'.encode())
+            body_parts.append('Content-Disposition: form-data; name="audio-text"\r\n\r\n'.encode())
+            body_parts.append(f'{reference_text}\r\n'.encode())
+            
+            # 添加音频文件
+            body_parts.append(f'--{boundary}\r\n'.encode())
+            audio_filename = os.path.basename(audio_path)
+            body_parts.append(f'Content-Disposition: form-data; name="data"; filename="{audio_filename}"\r\n'.encode())
+            body_parts.append(b'Content-Type: audio/mp3\r\n\r\n')
+            body_parts.append(audio_data)
+            body_parts.append(b'\r\n')
+            
+            # 结束边界
+            body_parts.append(f'--{boundary}--\r\n'.encode())
+            
+            body = b''.join(body_parts)
+            
+            submit_url = f"{self.base_url}/submit"
             
             headers = {
-                "Content-Type": "audio/mp3",
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
                 "Authorization": f"Bearer; {self.token}",
             }
             
@@ -94,7 +116,7 @@ class DoubaoATAAPI:
             
             req = urllib.request.Request(
                 submit_url,
-                data=audio_data,
+                data=body,
                 headers=headers,
                 method='POST'
             )
@@ -111,7 +133,7 @@ class DoubaoATAAPI:
                 else:
                     print(f"[ERROR] 任务提交失败: {result}", flush=True)
                     return None
-                
+                    
         except Exception as e:
             print(f"[ERROR] 提交任务时发生异常: {e}", flush=True)
             import traceback
