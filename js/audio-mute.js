@@ -1,236 +1,118 @@
-/**
- * audio-mute.js - 序列静音工具逻辑
- * 负责与 Premiere Pro 交互，实现选中序列的最后两轨静音/取消静音
- */
-
 var csInterface = new CSInterface();
 initCommonUtils(csInterface);
 
-// DOM 元素
-var backBtn, reloadBtn, refreshStatusBtn, muteBtn, muteStatus, selectedCountEl;
-var logContainer;
+var binPathInput, loadBtn, muteBtn, unmuteBtn, sequenceList, logContainer;
 
-function initToolPage() {
-    console.log("[DEBUG] 初始化序列静音工具");
-    
-    // 获取 DOM 元素
-    backBtn = document.getElementById("backBtn");
-    reloadBtn = document.getElementById("reloadBtn");
-    refreshStatusBtn = document.getElementById("refreshStatusBtn");
+function initTool() {
+    binPathInput = document.getElementById("binPathInput");
+    loadBtn = document.getElementById("loadBtn");
     muteBtn = document.getElementById("muteBtn");
-    muteStatus = document.getElementById("muteStatus");
-    selectedCountEl = document.getElementById("selectedCount");
+    unmuteBtn = document.getElementById("unmuteBtn");
+    sequenceList = document.getElementById("sequenceList");
     logContainer = document.getElementById("logContainer");
     
-    // 绑定事件
-    if (backBtn) {
-        backBtn.addEventListener("click", function() {
-            navigateToHome();
-        });
-    }
-    
-    if (reloadBtn) {
-        reloadBtn.addEventListener("click", function() {
-            reloadExtension();
-        });
-    }
-    
-    if (refreshStatusBtn) {
-        refreshStatusBtn.addEventListener("click", function() {
-            refreshStatus();
-        });
-    }
-    
-    if (muteBtn) {
-        muteBtn.addEventListener("click", function() {
-            toggleMute();
-        });
-    }
-    
-    // 初始加载状态
-    refreshStatus();
+    document.getElementById("backBtn").onclick = function() { navigateToHome(); };
+    loadBtn.onclick = loadSequences;
+    muteBtn.onclick = function() { batchMute(); };
+    unmuteBtn.onclick = function() { batchUnmute(); };
 }
 
-// 刷新静音状态
-function refreshStatus() {
-    addLog("正在获取选中序列状态...");
+var selectedIds = [];
+
+function log(msg) {
+    var div = document.createElement("div");
+    div.style.cssText = "font-size:11px;padding:2px 5px;border-bottom:1px solid #eee";
+    div.textContent = "[" + new Date().toLocaleTimeString() + "] " + msg;
+    logContainer.insertBefore(div, logContainer.firstChild);
+}
+
+function loadSequences() {
+    var binPath = binPathInput.value.trim();
+    if (!binPath) {
+        log("请输入素材箱路径");
+        return;
+    }
     
-    // 先调试查看选中项信息
-    evalScript("debugSelection()", function(debugResult) {
+    log("加载中...");
+    csInterface.evalScript('getSequencesInBin("' + binPath + '")', function(result) {
         try {
-            var debug = JSON.parse(debugResult);
-            if (debug.success) {
-                addLog("调试: 选中数量=" + debug.data.length, "info");
-                for (var i = 0; i < debug.data.items.length; i++) {
-                    var item = debug.data.items[i];
-                    addLog("  [" + i + "] type=" + item.type + ", name=" + item.name, "info");
-                }
+            var data = JSON.parse(result);
+            if (!data.success) {
+                log("错误: " + data.error);
+                return;
+            }
+            
+            var arr = data.data.sequences;
+            sequenceList.innerHTML = "";
+            selectedIds = [];
+            
+            if (arr.length === 0) {
+                log("素材箱中没有序列");
+                return;
+            }
+            
+            log("找到 " + arr.length + " 个序列");
+            
+            for (var i = 0; i < arr.length; i++) {
+                var seq = arr[i];
+                var div = document.createElement("div");
+                div.style.cssText = "padding:5px;cursor:pointer;display:flex;align-items:center;gap:8px";
+                div.innerHTML = '<input type="checkbox" value="' + seq.id + '" style="pointer-events:none"><span>' + seq.name + ' (' + seq.trackCount + '轨)</span>';
+                div.onclick = function(e) {
+                    if (e.target.type === "checkbox") return;
+                    var cb = this.querySelector("input");
+                    cb.checked = !cb.checked;
+                    updateSelected();
+                };
+                div.querySelector("input").onchange = updateSelected;
+                sequenceList.appendChild(div);
             }
         } catch(e) {
-            addLog("调试解析错误: " + e.message, "error");
+            log("解析错误: " + e.message);
         }
-        
-        // 继续获取序列
-        doGetSelectedSequences();
     });
 }
 
-function doGetSelectedSequences() {
-    evalScript("getSelectedSequences()", function(result) {
+function updateSelected() {
+    var cbs = sequenceList.querySelectorAll("input[type=checkbox]");
+    selectedIds = [];
+    for (var i = 0; i < cbs.length; i++) {
+        if (cbs[i].checked) selectedIds.push(cbs[i].value);
+    }
+    muteBtn.disabled = selectedIds.length === 0;
+    unmuteBtn.disabled = selectedIds.length === 0;
+    muteBtn.textContent = "🔇 静音 (" + selectedIds.length + "个)";
+    unmuteBtn.textContent = "🔊 取消静音 (" + selectedIds.length + "个)";
+}
+
+function batchMute() {
+    if (selectedIds.length === 0) return;
+    csInterface.evalScript('batchMute("' + selectedIds.join(",") + '")', function(result) {
         try {
             var data = JSON.parse(result);
-            
-            if (!data.success) {
-                showStatus("error", data.error);
-                if (muteBtn) muteBtn.disabled = true;
-                addLog("错误: " + data.error, "error");
-                return;
+            if (data.success) {
+                log("静音成功: " + data.data.processedCount + "个序列");
+            } else {
+                log("错误: " + data.error);
             }
-            
-            // 更新选中数量显示
-            if (selectedCountEl) {
-                selectedCountEl.textContent = data.data.count + " 个序列";
-            }
-            
-            // 获取静音状态摘要
-            doGetMuteStateSummary();
-            
-        } catch (e) {
-            showStatus("error", e.message);
-            addLog("错误: " + e.message, "error");
-        }
+        } catch(e) { log("错误: " + e.message); }
     });
 }
 
-function doGetMuteStateSummary() {
-    evalScript("getMuteStateSummary()", function(summaryResult) {
-        try {
-            var summary = JSON.parse(summaryResult);
-            
-            if (!summary.success) {
-                showStatus("error", summary.error);
-                addLog("错误: " + summary.error, "error");
-                return;
-            }
-            
-            var state = summary.data;
-            addLog("选中 " + state.selectedCount + " 个序列, 状态: " + state.summary);
-            
-            // 更新状态显示
-            if (muteStatus) {
-                if (state.isAllMuted) {
-                    muteStatus.textContent = "已静音 - 点击取消静音";
-                    muteStatus.className = "status-message success";
-                    muteBtn.textContent = "🔊 取消静音最后两轨";
-                } else if (state.isAllUnmuted) {
-                    muteStatus.textContent = "未静音 - 点击静音";
-                    muteStatus.className = "status-message";
-                    muteBtn.textContent = "🔇 静音最后两轨";
-                } else {
-                    muteStatus.textContent = "混合状态 - 将统一静音";
-                    muteStatus.className = "status-message warning";
-                    muteBtn.textContent = "🔇 静音最后两轨";
-                }
-            }
-            
-            // 启用按钮
-            if (muteBtn) muteBtn.disabled = false;
-            
-        } catch (e) {
-            showStatus("error", "解析状态失败: " + e.message);
-            addLog("错误: " + e.message, "error");
-        }
-    });
-}
-
-// 执行静音/取消静音
-function toggleMute() {
-    addLog("正在执行静音操作...");
-    
-    if (muteBtn) {
-        muteBtn.disabled = true;
-        muteBtn.textContent = "处理中...";
-    }
-    
-    evalScript("toggleMuteLastTwoAudioTracks('toggle')", function(result) {
+function batchUnmute() {
+    if (selectedIds.length === 0) return;
+    csInterface.evalScript('batchUnmute("' + selectedIds.join(",") + '")', function(result) {
         try {
             var data = JSON.parse(result);
-            
-            if (!data.success) {
-                showStatus("error", data.error);
-                addLog("错误: " + data.error, "error");
-                if (muteBtn) muteBtn.disabled = false;
-                return;
+            if (data.success) {
+                log("取消静音成功: " + data.data.processedCount + "个序列");
+            } else {
+                log("错误: " + data.error);
             }
-            
-            var action = data.data.action;
-            var count = data.data.processedCount;
-            
-            addLog("操作成功: " + action + " " + count + " 个序列", "success");
-            showStatus("success", action + " 成功 (" + count + " 个序列)");
-            
-            // 刷新状态
-            refreshStatus();
-            
-        } catch (e) {
-            showStatus("error", "操作失败: " + e.message);
-            addLog("错误: " + e.message, "error");
-            if (muteBtn) muteBtn.disabled = false;
-        }
+        } catch(e) { log("错误: " + e.message); }
     });
 }
 
-// 显示状态消息
-function showStatus(type, message) {
-    if (!muteStatus) return;
-    
-    muteStatus.textContent = message;
-    muteStatus.className = "status-message";
-    
-    if (type === "success") {
-        muteStatus.classList.add("success");
-    } else if (type === "error") {
-        muteStatus.classList.add("error");
-    } else if (type === "warning") {
-        muteStatus.classList.add("warning");
-    }
-}
-
-// 添加日志
-function addLog(message, level) {
-    if (!logContainer) {
-        logContainer = document.getElementById("logContainer");
-    }
-    if (!logContainer) return;
-    
-    var time = new Date().toLocaleTimeString();
-    var logEntry = document.createElement("div");
-    logEntry.className = "log-entry";
-    if (level) {
-        logEntry.classList.add("log-" + level);
-    }
-    logEntry.textContent = "[" + time + "] " + message;
-    
-    logContainer.appendChild(logEntry);
-    logContainer.scrollTop = logContainer.scrollHeight;
-}
-
-// 执行 ExtendScript 封装
-function evalScript(script, callback) {
-    csInterface.evalScript(script, function(result) {
-        if (callback) callback(result);
-    });
-}
-
-// 刷新扩展
-function reloadExtension() {
-    addLog("刷新面板...", "info");
-    location.reload();
-}
-
-// 监听工具页面加载完成事件
-document.addEventListener("tool-page-loaded", function(event) {
-    if (event.detail && event.detail.toolId === "audio-mute") {
-        initToolPage();
-    }
+document.addEventListener("tool-page-loaded", function(e) {
+    if (e.detail.toolId === "audio-mute") initTool();
 });

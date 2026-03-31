@@ -1,47 +1,30 @@
-<!-- 序列静音工具页面（由 SPA 路由动态加载，仅包含 HTML 片段） -->
+<!-- 序列静音工具页面 -->
 <div class="tool-page">
     <div class="tool-page-header">
-        <button id="backBtn" class="btn-back" title="返回神奇妙妙工具">‹ 返回</button>
-        <h2>序列静音工具</h2>
-        <div class="header-actions">
-            <button id="reloadBtn" class="btn-icon" title="刷新面板">↻</button>
-        </div>
+        <button id="backBtn" class="btn-back" title="返回">‹ 返回</button>
+        <h2>批量静音工具</h2>
     </div>
 
-    <div class="info-section">
-        <div class="info-row">
-            <span class="label">选中的序列:</span>
-            <span class="value" id="selectedCount">--</span>
+    <div class="setting-group" style="padding: 10px;">
+        <label class="setting-label">素材箱路径</label>
+        <div class="setting-row">
+            <input type="text" id="binPathInput" class="setting-input" placeholder="如: 25-31话">
         </div>
+        <div style="font-size:11px;color:#888;margin-top:4px">输入素材箱名称，支持子素材箱如: 素材箱/子文件夹</div>
     </div>
 
-    <!-- 操作说明 -->
-    <div class="mode-section">
-        <div class="mode-label">操作说明：</div>
-        <div class="mode-hint" style="line-height: 1.6; padding: 10px;">
-            1. 在项目面板的素材箱中选中需要处理的序列（可多选）<br>
-            2. 点击下方按钮静音最后两个音频轨道（BGM轨道）<br>
-            3. 再次点击可取消静音
-        </div>
-    </div>
-
-    <!-- 状态显示 -->
-    <div class="status-section" style="margin-top: 12px;">
-        <div id="muteStatus" class="status-message" style="font-size: 14px; padding: 12px;">
-            点击下方按钮获取状态
-        </div>
-    </div>
-
-    <!-- 操作按钮 -->
     <div class="button-section">
-        <div class="btn-row">
-            <button id="refreshStatusBtn" class="btn btn-secondary" style="flex:1">↻ 刷新状态</button>
-            <button id="muteBtn" class="btn btn-primary" disabled style="flex:2">🔇 静音最后两轨</button>
-        </div>
+        <button id="loadBtn" class="btn btn-primary" style="width:100%;">加载序列列表</button>
     </div>
 
-    <div class="log-section">
-        <h3>操作日志</h3>
-        <div id="logContainer" class="log-container"></div>
+    <div id="sequenceList" class="sequence-list" style="max-height:200px;overflow-y:auto;margin:10px 0;">
+    </div>
+
+    <div class="button-section">
+        <button id="muteBtn" class="btn btn-primary" disabled style="flex:1">🔇 静音</button>
+        <button id="unmuteBtn" class="btn btn-secondary" disabled style="flex:1">🔊 取消静音</button>
+    </div>
+
+    <div id="logContainer" class="log-section" style="margin-top:10px;max-height:150px;overflow-y:auto;">
     </div>
 </div>

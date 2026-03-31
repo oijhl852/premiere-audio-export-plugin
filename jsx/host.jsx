@@ -453,68 +453,123 @@ function getLastTwoAudioTracksMuteState(sequence) {
     };
 }
 
-// 静音/取消静音时间线当前序列的最后两个音频轨道
-function toggleMuteLastTwoAudioTracks(action) {
+// 批量静音/取消静音指定ID列表中的序列
+// sequenceIds: 逗号分隔的序列ID列表，如 "id1,id2,id3"
+// action: "mute" 或 "unmute"
+function batchToggleMute(sequenceIds, action) {
     try {
         var project = app.project;
         if (!project) {
             return JSON.stringify({ success: false, error: "未找到项目" });
         }
         
-        var seq = project.activeSequence;
-        if (!seq) {
-            return JSON.stringify({ success: false, error: "请先打开一个序列到时间线" });
+        var ids = sequenceIds.split(",");
+        
+        // 查找序列
+        function findSequence(container) {
+            if (!container || !container.children) return null;
+            for (var i = 0; i < container.children.numItems; i++) {
+                var item = container.children[i];
+                if (item instanceof Sequence) {
+                    if (ids.indexOf(String(item.sequenceID)) {
+                        return item;
+                    }
+                }
+                if (item.type === "Bin") {
+                    var found = findSequence(item);
+                    if (found) return found;
+                }
+            }
+            return null;
         }
         
-        var audioTracks = seq.audioTracks;
-        var trackCount = audioTracks ? audioTracks.length : 0;
+        var targetState = (action === "unmute" ? false : true);
+        var results = [];
         
-        if (trackCount === 0) {
-            return JSON.stringify({ success: false, error: "当前序列没有音频轨道" });
-        }
-        
-        // 检查静音状态
-        var allMuted = true;
-        var allUnmuted = true;
-        
-        if (trackCount >= 1 && !audioTracks[trackCount-1].muted) {
-            allMuted = false;
-        }
-        if (trackCount >= 1 && audioTracks[trackCount-1].muted) {
-            allUnmuted = false;
-        }
-        if (trackCount >= 2 && !audioTracks[trackCount-2].muted) {
-            allMuted = false;
-        }
-        if (trackCount >= 2 && audioTracks[trackCount-2].muted) {
-            allUnmuted = false;
-        }
-        
-        // 确定目标状态
-        var targetMuteState = allMuted ? false : true;
-        
-        // 执行静音操作
-        if (trackCount >= 1) {
-            audioTracks[trackCount - 1].muted = targetMuteState;
-        }
-        if (trackCount >= 2) {
-            audioTracks[trackCount - 2].muted = targetMuteState;
+        // 遍历项目查找序列
+        function findAllSequences(container) {
+            if (!container || !container.children) return;
+            for (var i = 0; i < container.children.numItems; i++) {
+                var item = container.children[i];
+                if (item instanceof Sequence) {
+                    if (ids.indexOf(String(item.sequenceID)) {
+                        var tracks = item.audioTracks;
+                        var count = tracks ? tracks.length : 0;
+                        if (count >= 1) tracks[count-1].muted = targetState;
+                        if (count >= 2) tracks[count-2].muted = targetState;
+                        results.push({ name: item.name, muted: targetState });
+                    }
+                }
+                if (item.type === "Bin") {
+                    findAllSequences(item);
+                }
+            }
         }
         
-        var actionText = targetMuteState ? "静音" : "取消静音";
+        if (project.rootItem) {
+            findAllSequences(project.rootItem);
+        }
+        
+        var actionText = targetState ? "静音" : "取消静音";
         
         return JSON.stringify({
             success: true,
             data: {
                 action: actionText,
-                targetState: targetMuteState,
-                processedCount: 1,
-                results: [{ name: seq.name, muted: targetMuteState }]
+                targetState: targetState,
+                processedCount: results.length,
+                results: results
             }
         });
     } catch (e) {
         return JSON.stringify({ success: false, error: e.toString() });
     }
+}
+
+// 批量静音
+function batchMute(sequenceIds) {
+    return batchToggleMute(sequenceIds, "mute");
+}
+
+// 批量取消静音
+function batchUnmute(sequenceIds) {
+    return batchToggleMute(sequenceIds, "unmute");
+}
+
+// 获取项目中所有序列（带素材箱路径）
+function getAllSequencesWithPath() {
+    var project = app.project;
+    if (!project) {
+        return JSON.stringify({ success: false, error: "未找到项目" });
+    }
+    
+    var sequences = [];
+    
+    function scan(container, binPath) {
+        if (!container || !container.children) return;
+        for (var i = 0; i < container.children.numItems; i++) {
+            var item = container.children[i];
+            if (item instanceof Sequence) {
+                sequences.push({
+                    id: String(item.sequenceID),
+                    name: item.name,
+                    binPath: binPath,
+                    trackCount: item.audioTracks ? item.audioTracks.length : 0
+                });
+            }
+            if (item.type === "Bin") {
+                var newPath = binPath ? binPath + "/" + item.name : item.name;
+                scan(item, newPath);
+            }
+        }
+    }
+    
+    scan(project.rootItem, "");
+    
+    return JSON.stringify({
+        success: true,
+        data: { sequences: sequences, count: sequences.length }
+    });
 }
 
 // 获取指定ID序列的最后两轨静音状态
