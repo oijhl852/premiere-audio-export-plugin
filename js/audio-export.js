@@ -62,8 +62,7 @@ var ataTextSection, ataTextInput, ataTextStatus, loadTextFileBtn;
 
 // 日志函数、ensureDirExists、reloadExtension 等由 common-utils.js 提供（全局可用）
 
-function getConfigDir() {
-    // 当前运行配置
+// 当前运行配置
     return csInterface.getSystemPath(SystemPath.USER_DATA) + "\\" + CONFIG_DIR_NAME;
 }
 

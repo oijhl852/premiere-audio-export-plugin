@@ -19,8 +19,8 @@ var spaState = {
 var toolRegistry = {
     "audio-export": {
         name: "快速降噪提取字幕",
-        htmlFile: "tools/audio-export.html?v=3",
-        jsFile: "js/audio-export.js?v=3"
+        htmlFile: "tools/audio-export.html?v=4",
+        jsFile: "js/audio-export.js?v=4"
     }
     // 在此注册更多工具:
     // "another-tool": {

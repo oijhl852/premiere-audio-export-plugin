@@ -1,17 +1,17 @@
 <!-- 快速降噪提取字幕页面（由 SPA 路由动态加载，仅包含 HTML 片段） -->
 <div class="tool-page">
     <div class="tool-page-header">
-        <button id="backBtn" class="btn-back" title="返回神奇妙妙工具">← 返回</button>
-        <h2>🎵 快速降噪提取字幕</h2>
+        <button id="backBtn" class="btn-back" title="返回神奇妙妙工具">‹ 返回</button>
+        <h2>快速降噪提取字幕</h2>
         <div class="header-actions">
-            <button id="reloadBtn" class="btn-icon" title="刷新面板">🔄</button>
-            <button id="settingsToggle" class="btn-icon" title="设置">⚙️</button>
+            <button id="reloadBtn" class="btn-icon" title="刷新面板">↻</button>
+            <button id="settingsToggle" class="btn-icon" title="设置">⚙</button>
         </div>
     </div>
 
     <!-- 设置面板 -->
     <div id="settingsPanel" class="settings-panel hidden">
-        <h3>⚙️ 插件设置</h3>
+            <label class="setting-label">⚙ 插件设置</label>
         <div class="setting-group">
             <label class="setting-label">Python 路径 <span style="color:#888;font-weight:normal">(选填)</span></label>
             <div class="setting-row">
@@ -118,17 +118,17 @@
 
 文本长度建议与音频内容匹配，以获得最佳对齐效果。"></textarea>
         <div class="ata-text-actions">
-            <button id="loadTextFileBtn" class="btn btn-small">📄 加载文本文件</button>
+            <button id="loadTextFileBtn" class="btn btn-small">加载文本文件</button>
             <span id="ataTextStatus" class="ata-text-status"></span>
         </div>
     </div>
 
     <div class="button-section">
         <div class="btn-row">
-            <button id="refreshBtn" class="btn btn-secondary" style="flex:1">🔄 刷新</button>
-            <button id="exportBtn" class="btn btn-primary" disabled style="flex:2">📁 导出音频并处理</button>
+            <button id="refreshBtn" class="btn btn-secondary" style="flex:1">↻ 刷新</button>
+            <button id="exportBtn" class="btn btn-primary" disabled style="flex:2">导出音频并处理</button>
         </div>
-        <button id="cancelBtn" class="btn btn-danger hidden">✖ 取消导出</button>
+        <button id="cancelBtn" class="btn btn-danger hidden">取消导出</button>
     </div>
 
     <div class="status-section">
@@ -136,7 +136,7 @@
     </div>
 
     <div class="log-section">
-        <h3>📋 处理日志</h3>
+        <h3>处理日志</h3>
         <div id="logContainer" class="log-container"></div>
     </div>
 </div>
