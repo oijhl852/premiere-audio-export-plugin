@@ -311,6 +311,38 @@ function formatTime(seconds) {
 // 素材箱序列静音功能
 // ============================================================
 
+// 调试函数：获取项目选择信息
+function debugSelection() {
+    try {
+        var project = app.project;
+        if (!project) {
+            return JSON.stringify({ success: false, error: "无项目" });
+        }
+        
+        var selection = project.selection;
+        var result = {
+            hasSelection: selection ? selection.length > 0 : false,
+            length: selection ? selection.length : 0,
+            items: []
+        };
+        
+        if (selection && selection.length > 0) {
+            for (var i = 0; i < Math.min(selection.length, 5); i++) {
+                var item = selection[i];
+                result.items.push({
+                    type: item ? item.constructor.name : "null",
+                    name: item ? item.name : "null",
+                    typeName: item ? item.typeName : "null"
+                });
+            }
+        }
+        
+        return JSON.stringify({ success: true, data: result });
+    } catch (e) {
+        return JSON.stringify({ success: false, error: e.toString() });
+    }
+}
+
 // 获取素材箱中选中的所有序列
 function getSelectedSequences() {
     try {

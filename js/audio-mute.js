@@ -8,6 +8,7 @@ initCommonUtils(csInterface);
 
 // DOM 元素
 var backBtn, reloadBtn, refreshStatusBtn, muteBtn, muteStatus, selectedCountEl;
+var logContainer;
 
 function initToolPage() {
     console.log("[DEBUG] 初始化序列静音工具");
@@ -19,6 +20,7 @@ function initToolPage() {
     muteBtn = document.getElementById("muteBtn");
     muteStatus = document.getElementById("muteStatus");
     selectedCountEl = document.getElementById("selectedCount");
+    logContainer = document.getElementById("logContainer");
     
     // 绑定事件
     if (backBtn) {
@@ -53,7 +55,27 @@ function initToolPage() {
 function refreshStatus() {
     addLog("正在获取选中序列状态...");
     
-    // 先获取选中的序列数量
+    // 先调试查看选中项信息
+    evalScript("debugSelection()", function(debugResult) {
+        try {
+            var debug = JSON.parse(debugResult);
+            if (debug.success) {
+                addLog("调试: 选中数量=" + debug.data.length, "info");
+                for (var i = 0; i < debug.data.items.length; i++) {
+                    var item = debug.data.items[i];
+                    addLog("  [" + i + "] type=" + item.type + ", name=" + item.name, "info");
+                }
+            }
+        } catch(e) {
+            addLog("调试解析错误: " + e.message, "error");
+        }
+        
+        // 继续获取序列
+        doGetSelectedSequences();
+    });
+}
+
+function doGetSelectedSequences() {
     evalScript("getSelectedSequences()", function(result) {
         try {
             var data = JSON.parse(result);
@@ -71,47 +93,51 @@ function refreshStatus() {
             }
             
             // 获取静音状态摘要
-            evalScript("getMuteStateSummary()", function(summaryResult) {
-                try {
-                    var summary = JSON.parse(summaryResult);
-                    
-                    if (!summary.success) {
-                        showStatus("error", summary.error);
-                        addLog("错误: " + summary.error, "error");
-                        return;
-                    }
-                    
-                    var state = summary.data;
-                    addLog("选中 " + state.selectedCount + " 个序列, 状态: " + state.summary);
-                    
-                    // 更新状态显示
-                    if (muteStatus) {
-                        if (state.isAllMuted) {
-                            muteStatus.textContent = "已静音 - 点击取消静音";
-                            muteStatus.className = "status-message success";
-                            muteBtn.textContent = "🔊 取消静音最后两轨";
-                        } else if (state.isAllUnmuted) {
-                            muteStatus.textContent = "未静音 - 点击静音";
-                            muteStatus.className = "status-message";
-                            muteBtn.textContent = "🔇 静音最后两轨";
-                        } else {
-                            muteStatus.textContent = "混合状态 - 将统一静音";
-                            muteStatus.className = "status-message warning";
-                            muteBtn.textContent = "🔇 静音最后两轨";
-                        }
-                    }
-                    
-                    // 启用按钮
-                    if (muteBtn) muteBtn.disabled = false;
-                    
-                } catch (e) {
-                    showStatus("error", "解析状态失败: " + e.message);
-                    addLog("错误: " + e.message, "error");
-                }
-            });
+            doGetMuteStateSummary();
             
         } catch (e) {
-            showStatus("error", "获取序列失败: " + e.message);
+            showStatus("error", e.message);
+            addLog("错误: " + e.message, "error");
+        }
+    });
+}
+
+function doGetMuteStateSummary() {
+    evalScript("getMuteStateSummary()", function(summaryResult) {
+        try {
+            var summary = JSON.parse(summaryResult);
+            
+            if (!summary.success) {
+                showStatus("error", summary.error);
+                addLog("错误: " + summary.error, "error");
+                return;
+            }
+            
+            var state = summary.data;
+            addLog("选中 " + state.selectedCount + " 个序列, 状态: " + state.summary);
+            
+            // 更新状态显示
+            if (muteStatus) {
+                if (state.isAllMuted) {
+                    muteStatus.textContent = "已静音 - 点击取消静音";
+                    muteStatus.className = "status-message success";
+                    muteBtn.textContent = "🔊 取消静音最后两轨";
+                } else if (state.isAllUnmuted) {
+                    muteStatus.textContent = "未静音 - 点击静音";
+                    muteStatus.className = "status-message";
+                    muteBtn.textContent = "🔇 静音最后两轨";
+                } else {
+                    muteStatus.textContent = "混合状态 - 将统一静音";
+                    muteStatus.className = "status-message warning";
+                    muteBtn.textContent = "🔇 静音最后两轨";
+                }
+            }
+            
+            // 启用按钮
+            if (muteBtn) muteBtn.disabled = false;
+            
+        } catch (e) {
+            showStatus("error", "解析状态失败: " + e.message);
             addLog("错误: " + e.message, "error");
         }
     });
@@ -201,9 +227,6 @@ function reloadExtension() {
     addLog("刷新面板...", "info");
     location.reload();
 }
-
-// 全局日志容器
-var logContainer;
 
 // 监听工具页面加载完成事件
 document.addEventListener("tool-page-loaded", function(event) {
