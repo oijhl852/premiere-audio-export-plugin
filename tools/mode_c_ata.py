@@ -126,29 +126,6 @@ class DoubaoATAAPI:
             import traceback
             print(traceback.format_exc(), flush=True)
             return None
-                    response_data = response.read().decode('utf-8')
-                    print(f"[DEBUG] 提交响应: {response_data}", flush=True)
-                    
-                    result = json.loads(response_data)
-                    if result.get("message") == "Success":
-                        job_id = result.get("id")
-                        print(f"[INFO] 任务提交成功，任务ID: {job_id}", flush=True)
-                        return job_id
-                    else:
-                        print(f"[ERROR] 任务提交失败: {result}", flush=True)
-                        return None
-            except urllib.error.HTTPError as e:
-                # 读取错误响应体以获取详细错误信息
-                error_body = e.read().decode('utf-8', errors='replace')
-                print(f"[ERROR] HTTP {e.code} 错误: {e.reason}", flush=True)
-                print(f"[ERROR] 错误响应体: {error_body}", flush=True)
-                return None
-                
-        except Exception as e:
-            print(f"[ERROR] 提交任务时发生异常: {e}", flush=True)
-            import traceback
-            print(traceback.format_exc(), flush=True)
-            return None
     
     def query_result(self, job_id: str, blocking: bool = True) -> Optional[List[Dict]]:
         """
