@@ -68,36 +68,37 @@ class DoubaoATAAPI:
             with open(audio_path, 'rb') as f:
                 audio_data = f.read()
             
-            # 检查音频URL是否为远程可访问的HTTPS URL
-            # ATA API需要远程URL，因为豆包服务器需要能够下载音频
-            is_remote_url = audio_path.startswith('http://') or audio_path.startswith('https://')
+            # 根据官方文档，使用 multipart/form-data 格式
+            # 关键：audio_text 通过 URL 参数传递，Body 直接传输音频二进制
+            boundary = '----WebKitFormBoundary' + os.urandom(16).hex()
             
-            if is_remote_url:
-                # 使用远程URL
-                payload = {
-                    "appid": self.appid,
-                    "audio_text": reference_text,
-                    "url": audio_path,
-                }
-            else:
-                # 本地文件：尝试使用 file:// URL 格式
-                # 注意：豆包服务器可能无法访问本地file:// URL
-                # 如果失败，可能需要先上传到远程服务器
-                import pathlib
-                audio_path_abs = str(pathlib.Path(audio_path).resolve())
-                local_url = f"file:///{audio_path_abs.replace(os.sep, '/')}"
-                payload = {
-                    "appid": self.appid,
-                    "audio_text": reference_text,
-                    "url": local_url,
-                }
-                print(f"[WARNING] 使用本地文件URL，豆包服务器可能无法访问", flush=True)
-                print(f"[WARNING] 如果失败，请将音频上传到HTTPS服务器并使用远程URL", flush=True)
+            # 构建请求体
+            body_parts = []
             
-            submit_url = f"{self.base_url}/submit?caption_type=speech"
+            # 添加 audio-text 字段
+            body_parts.append(f'--{boundary}\r\n'.encode())
+            body_parts.append('Content-Disposition: form-data; name="audio-text"\r\n\r\n'.encode())
+            body_parts.append(f'{reference_text}\r\n'.encode())
             
+            # 结束边界
+            body_parts.append(f'--{boundary}--\r\n'.encode())
+            
+            body = b''.join(body_parts)
+            
+            # URL 参数
+            params = {
+                "appid": self.appid,
+                "caption_type": "speech",
+                "caption_category": "2",
+                "cluster": "ata_cluster",
+                "audio_text": reference_text,  # 也要在URL参数中传递
+            }
+            
+            submit_url = f"{self.base_url}/submit?{urllib.parse.urlencode(params)}"
+            
+            # 根据文档：Content-Type 是 audio/wav
             headers = {
-                "Content-Type": "application/json",
+                "Content-Type": f"audio/wav",
                 "x-api-key": self.token,
             }
             
@@ -107,15 +108,39 @@ class DoubaoATAAPI:
             print(f"[INFO] 参考文本长度: {len(reference_text)} 字符", flush=True)
             print(f"[INFO] appid: {self.appid}", flush=True)
             
-            # JSON序列化和编码
-            payload_json = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+            # 使用 multipart/form-data，但只包含 audio-text，音频直接作为二进制
+            # 需要重新构建请求体，包含音频数据
+            body_parts = []
+            
+            # 添加 audio-text 字段
+            body_parts.append(f'--{boundary}\r\n'.encode())
+            body_parts.append('Content-Disposition: form-data; name="audio-text"\r\n\r\n'.encode())
+            body_parts.append(f'{reference_text}\r\n'.encode())
+            
+            # 添加音频文件
+            body_parts.append(f'--{boundary}\r\n'.encode())
+            audio_filename = os.path.basename(audio_path)
+            # 根据文档使用 audio/wav Content-Type
+            body_parts.append(f'Content-Disposition: form-data; name="data"; filename="{audio_filename}"\r\n'.encode())
+            body_parts.append(b'Content-Type: audio/wav\r\n\r\n')
+            body_parts.append(audio_data)
+            body_parts.append(b'\r\n')
+            
+            # 结束边界
+            body_parts.append(f'--{boundary}--\r\n'.encode())
+            
+            body = b''.join(body_parts)
+            
+            headers = {
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+                "x-api-key": self.token,
+            }
             
             print(f"[DEBUG] 提交URL: {submit_url}", flush=True)
-            print(f"[DEBUG] 请求体: {payload}", flush=True)
             
             req = urllib.request.Request(
                 submit_url,
-                data=payload_json,
+                data=body,
                 headers=headers,
                 method='POST'
             )
