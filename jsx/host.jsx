@@ -306,3 +306,204 @@ function formatTime(seconds) {
            (s < 10 ? "0" : "") + s + "." +
            (f < 10 ? "0" : "") + f;
 }
+
+// ============================================================
+// 素材箱序列静音功能
+// ============================================================
+
+// 获取素材箱中选中的所有序列
+function getSelectedSequences() {
+    try {
+        var project = app.project;
+        if (!project) {
+            return JSON.stringify({ success: false, error: "未找到项目" });
+        }
+        
+        var selection = project.selection;
+        if (!selection || selection.length === 0) {
+            return JSON.stringify({ success: false, error: "未选中任何序列，请在素材箱中选中序列" });
+        }
+        
+        var selectedSequences = [];
+        for (var i = 0; i < selection.length; i++) {
+            if (selection[i] instanceof Sequence) {
+                selectedSequences.push({
+                    id: selection[i].sequenceID,
+                    name: selection[i].name,
+                    trackCount: selection[i].audioTracks.length
+                });
+            }
+        }
+        
+        if (selectedSequences.length === 0) {
+            return JSON.stringify({ success: false, error: "未选中任何序列，请确保在素材箱中选中了序列" });
+        }
+        
+        return JSON.stringify({
+            success: true,
+            data: {
+                sequences: selectedSequences,
+                count: selectedSequences.length
+            }
+        });
+    } catch (e) {
+        return JSON.stringify({ success: false, error: e.toString() });
+    }
+}
+
+// 获取指定序列的最后两个音频轨道的静音状态
+function getLastTwoAudioTracksMuteState(sequence) {
+    var audioTracks = sequence.audioTracks;
+    var trackCount = audioTracks.length;
+    
+    if (trackCount === 0) {
+        return { last: false, secondLast: false, trackCount: 0 };
+    }
+    
+    var lastMuted = audioTracks[trackCount - 1].muted;
+    var secondLastMuted = (trackCount >= 2) ? audioTracks[trackCount - 2].muted : false;
+    
+    return {
+        last: lastMuted,
+        secondLast: secondLastMuted,
+        trackCount: trackCount
+    };
+}
+
+// 静音/取消静音素材箱中选中序列的最后两个音频轨道
+// 返回操作结果和新的静音状态
+function toggleMuteLastTwoAudioTracks(action) {
+    try {
+        var project = app.project;
+        if (!project) {
+            return JSON.stringify({ success: false, error: "未找到项目" });
+        }
+        
+        var selection = project.selection;
+        if (!selection || selection.length === 0) {
+            return JSON.stringify({ success: false, error: "未选中任何序列" });
+        }
+        
+        var results = [];
+        var targetMuteState = null;  // 需要设置的目标状态
+        
+        // 第一遍：检查所有选中序列的静音状态
+        var allMuted = true;
+        var allUnmuted = true;
+        
+        for (var i = 0; i < selection.length; i++) {
+            if (selection[i] instanceof Sequence) {
+                var state = getLastTwoAudioTracksMuteState(selection[i]);
+                if (!state.last || !state.secondLast) {
+                    allMuted = false;
+                }
+                if (state.last || state.secondLast) {
+                    allUnmuted = false;
+                }
+            }
+        }
+        
+        // 确定目标状态
+        // 如果都静音了 → 取消静音
+        // 如果都没静音 → 静音
+        // 如果混合状态 → 静音（统一状态）
+        if (allMuted) {
+            targetMuteState = false;
+        } else {
+            targetMuteState = true;
+        }
+        
+        // 第二遍：执行静音/取消静音操作
+        var processedCount = 0;
+        for (var i = 0; i < selection.length; i++) {
+            if (selection[i] instanceof Sequence) {
+                var seq = selection[i];
+                var audioTracks = seq.audioTracks;
+                var trackCount = audioTracks.length;
+                
+                // 静音最后一个轨道
+                if (trackCount >= 1) {
+                    audioTracks[trackCount - 1].muted = targetMuteState;
+                }
+                // 静音倒数第二个轨道
+                if (trackCount >= 2) {
+                    audioTracks[trackCount - 2].muted = targetMuteState;
+                }
+                
+                processedCount++;
+                
+                results.push({
+                    name: seq.name,
+                    muted: targetMuteState
+                });
+            }
+        }
+        
+        var actionText = targetMuteState ? "静音" : "取消静音";
+        
+        return JSON.stringify({
+            success: true,
+            data: {
+                action: actionText,
+                targetState: targetMuteState,
+                processedCount: processedCount,
+                results: results
+            }
+        });
+    } catch (e) {
+        return JSON.stringify({ success: false, error: e.toString() });
+    }
+}
+
+// 获取当前静音状态摘要（用于UI显示）
+function getMuteStateSummary() {
+    try {
+        var project = app.project;
+        if (!project) {
+            return JSON.stringify({ success: false, error: "未找到项目" });
+        }
+        
+        var selection = project.selection;
+        if (!selection || selection.length === 0) {
+            return JSON.stringify({ success: false, error: "未选中任何序列" });
+        }
+        
+        var allMuted = true;
+        var allUnmuted = true;
+        var totalTracks = 0;
+        
+        for (var i = 0; i < selection.length; i++) {
+            if (selection[i] instanceof Sequence) {
+                var state = getLastTwoAudioTracksMuteState(selection[i]);
+                if (!state.last || !state.secondLast) {
+                    allMuted = false;
+                }
+                if (state.last || state.secondLast) {
+                    allUnmuted = false;
+                }
+                totalTracks += state.trackCount;
+            }
+        }
+        
+        var summary = "";
+        if (allMuted) {
+            summary = "已静音";
+        } else if (allUnmuted) {
+            summary = "未静音";
+        } else {
+            summary = "混合状态";
+        }
+        
+        return JSON.stringify({
+            success: true,
+            data: {
+                summary: summary,
+                isAllMuted: allMuted,
+                isAllUnmuted: allUnmuted,
+                selectedCount: selection.length
+            }
+        });
+    } catch (e) {
+        return JSON.stringify({ success: false, error: e.toString() });
+    }
+}
