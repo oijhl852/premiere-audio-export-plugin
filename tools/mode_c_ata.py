@@ -20,12 +20,6 @@ if sys.platform == 'win32':
 
 import argparse
 import os
-
-# 添加 tools 目录到路径以支持独立运行
-_script_dir = os.path.dirname(os.path.abspath(__file__))
-if _script_dir not in sys.path:
-    sys.path.insert(0, _script_dir)
-
 import subprocess
 import json
 import time
@@ -74,7 +68,6 @@ class DoubaoATAAPI:
                 "appid": self.appid,
                 "language": "zh-CN",
                 "use_itn": "True",
-                "use_capitalize": "True",
                 "caption_type": "speech",
                 "max_lines": "1",
                 "words_per_line": "15",
@@ -86,7 +79,7 @@ class DoubaoATAAPI:
             
             headers = {
                 "Content-Type": "audio/mp3",
-                "x-api-key": self.token,
+                "Authorization": f"Bearer; {self.token}",
             }
             
             print(f"[INFO] 提交ATA对齐任务...", flush=True)
@@ -284,7 +277,10 @@ def run_ata_mode(input_path: str, output_dir: str, text_file: str, appid: str, t
         
         # 保存SRT字幕
         print("[INFO] 正在保存SRT字幕...", flush=True)
-        srt_path = os.path.join(output_dir, "aligned_subtitles.srt")
+        srt_dir = os.path.join(output_dir, "srt")
+        ensure_dir(srt_dir)
+        input_name = os.path.splitext(os.path.basename(input_path))[0]
+        srt_path = os.path.join(srt_dir, f"{input_name}_ATA.srt")
         if save_srt(srt_path, utterances):
             print(f"[SUCCESS] 对齐字幕已保存: {srt_path}", flush=True)
             return True

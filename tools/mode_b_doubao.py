@@ -210,7 +210,10 @@ def run_doubao_mode(input_path: str, output_dir: str, appid: str, token: str) ->
         
         # 保存SRT字幕
         print("[INFO] 正在保存SRT字幕...", flush=True)
-        srt_path = os.path.join(output_dir, "subtitles.srt")
+        srt_dir = os.path.join(output_dir, "srt")
+        ensure_dir(srt_dir)
+        input_name = os.path.splitext(os.path.basename(input_path))[0]
+        srt_path = os.path.join(srt_dir, f"{input_name}_STA.srt")
         try:
             result = save_srt(srt_path, utterances)
             if result:
