@@ -68,28 +68,35 @@ class DoubaoATAAPI:
             with open(audio_path, 'rb') as f:
                 audio_data = f.read()
             
-            # 按照用户提供的curl示例，使用JSON格式
-            # 注意：音频通过 base64 编码传递，或者使用 url 参数指向远程音频
-            import base64
-            audio_base64 = base64.b64encode(audio_data).decode('utf-8')
+            # 按照用户提供的curl示例：
+            # - 使用 url 字段传递远程音频URL
+            # - 注意：本地文件需要先上传到可访问的URL
+            # - 由于我们需要支持本地文件，尝试使用 file 字段
+            
+            # 首先尝试：将本地音频路径作为 file URL
+            import pathlib
+            audio_path_abs = str(pathlib.Path(audio_path).resolve())
+            local_url = f"file:///{audio_path_abs.replace(os.sep, '/')}"
             
             # 构建请求体（JSON格式）
             payload = {
+                "appid": self.appid,
                 "audio_text": reference_text,
-                "data": audio_base64  # base64编码的音频数据
+                "url": local_url,  # 使用本地文件URL
             }
             
             submit_url = f"{self.base_url}/submit?caption_type=speech"
             
             headers = {
                 "Content-Type": "application/json",
-                "x-api-key": self.token,  # 使用 x-api-key 认证
+                "x-api-key": self.token,
             }
             
             print(f"[INFO] 提交ATA对齐任务...", flush=True)
             print(f"[INFO] 音频文件: {audio_path}", flush=True)
             print(f"[INFO] 音频大小: {len(audio_data) / 1024 / 1024:.2f} MB", flush=True)
             print(f"[INFO] 参考文本长度: {len(reference_text)} 字符", flush=True)
+            print(f"[INFO] 使用URL: {local_url}", flush=True)
             
             # JSON序列化和编码
             payload_json = json.dumps(payload, ensure_ascii=False).encode('utf-8')
