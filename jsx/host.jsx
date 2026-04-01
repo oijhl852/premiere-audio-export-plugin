@@ -471,7 +471,7 @@ function batchToggleMute(sequenceIds, action) {
             for (var i = 0; i < container.children.numItems; i++) {
                 var item = container.children[i];
                 if (item instanceof Sequence) {
-                    if (ids.indexOf(String(item.sequenceID)) {
+                    if (ids.indexOf(String(item.sequenceID)) !== -1) {
                         return item;
                     }
                 }
@@ -492,7 +492,7 @@ function batchToggleMute(sequenceIds, action) {
             for (var i = 0; i < container.children.numItems; i++) {
                 var item = container.children[i];
                 if (item instanceof Sequence) {
-                    if (ids.indexOf(String(item.sequenceID)) {
+                    if (ids.indexOf(String(item.sequenceID)) !== -1) {
                         var tracks = item.audioTracks;
                         var count = tracks ? tracks.length : 0;
                         if (count >= 1) tracks[count-1].muted = targetState;
