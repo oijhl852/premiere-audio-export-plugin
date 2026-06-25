@@ -36,10 +36,10 @@ from pathlib import Path
 # ─────────────────────────────────────────────────────────────
 MSST_ROOT = os.environ.get("MSST_ROOT", r"D:\MSST_WebUI")
 
-# MSST 模型配置（mel_band_roformer，降噪专用，target_instrument=dry）
+# MSST 模型配置（mel_band_roformer，人声提取专用，target_instrument=vocals）
 MSST_MODEL_TYPE   = "mel_band_roformer"
-MSST_CONFIG_PATH  = "configs/single_stem_models/model_mel_band_roformer_denoise.yaml"
-MSST_MODEL_PATH   = "pretrain/single_stem_models/denoise_mel_band_roformer_aufr33_sdr_27.9959.ckpt"
+MSST_CONFIG_PATH  = "configs/vocal_models/config_melbandroformer_inst_v2.yaml"
+MSST_MODEL_PATH   = "pretrain/vocal_models/melband_roformer_inst_v2.ckpt"
 
 # 支持的音频扩展名
 AUDIO_EXTENSIONS = {".wav", ".mp3", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wma"}
@@ -98,7 +98,8 @@ def run_msst(
     device: str,
     output_format: str,
     debug: bool,
-    logger: logging.Logger
+    logger: logging.Logger,
+    use_tta: bool = True
 ) -> list[str]:
     """
     使用 MSSeparator 对 input_files 逐一进行人声提取。
@@ -117,20 +118,29 @@ def run_msst(
     msst_raw_dir = os.path.join(audio_output_dir, "_msst_raw")
     os.makedirs(msst_raw_dir, exist_ok=True)
 
-    # 从 yaml config 预读 target_instrument，确保 store_dirs key 与模型一致
-    # （不同模型的 key 不同：vocal_models=vocals，denoise=dry）
+    # 从 yaml config 预读 instruments 和 target_instrument，确保 store_dirs key 与模型一致
+    # 参考 MSST 原版 audio_pipeline.py 的做法
     try:
         import yaml
         with open(os.path.join(MSST_ROOT, MSST_CONFIG_PATH), "r", encoding="utf-8") as _f:
             _cfg = yaml.safe_load(_f)
-        _target_stem_pre = _cfg.get("training", {}).get("target_instrument", "vocals")
+        _instruments = list(_cfg.get("training", {}).get("instruments", ["vocals"]))
+        _target_inst = _cfg.get("training", {}).get("target_instrument", None)
     except Exception:
-        _target_stem_pre = "vocals"   # fallback
+        _instruments = ["vocals"]
+        _target_inst = None
 
-    store_dirs = {
-        _target_stem_pre: msst_raw_dir,
-        # 其他轨道（other/伴奏等）不保存
-    }
+    # 确定要输出的轨道：非 target_instrument 的那个（由 mix - target 计算得出）
+    # 例如 inst_v2: target=other, instruments=[other,vocals] → 输出 vocals
+    # 例如 denoise: target=dry, instruments=[dry] → 输出 dry
+    if _target_inst and _target_inst in _instruments and len(_instruments) >= 2:
+        wanted_stem = [i for i in _instruments if i != _target_inst][0]
+        logger.info(f"模型 target_instrument={_target_inst}，输出互补轨道：{wanted_stem}")
+    else:
+        wanted_stem = _target_inst or _instruments[0]
+        logger.info(f"输出目标轨道：{wanted_stem}")
+
+    store_dirs = {wanted_stem: msst_raw_dir}
 
     # 修复 MSST get_logger 的 bug：
     # MSSeparator 默认参数 logger=get_logger() 在 import 时执行，
@@ -153,21 +163,17 @@ def run_msst(
         model_path=MSST_MODEL_PATH,
         device=device,
         output_format=output_format,
-        use_tta=True,   # 开启 TTA：三次推理取平均，音质与 WebUI 一致（耗时约 3 倍）
+        use_tta=use_tta,
         store_dirs=store_dirs,
         audio_params={"wav_bit_depth": "FLOAT", "flac_bit_depth": "PCM_24", "mp3_bit_rate": "320k"},
         logger=msst_logger,
         debug=debug
     )
-    logger.info("模型加载完成。")
+    logger.info(f"模型加载完成，输出轨道：{wanted_stem}")
 
     sample_rate = 44100
     if "sample_rate" in separator.config.audio:
         sample_rate = separator.config.audio["sample_rate"]
-
-    # 从模型 config 读取目标轨道名（vocals / dry 等），避免硬编码
-    target_stem = separator.config.training.get("target_instrument", "vocals")
-    logger.info(f"目标轨道：{target_stem}")
 
     success_vocals = []
     failed_files = []
@@ -210,12 +216,12 @@ def run_msst(
                 
             results = separator.separate(mix)
 
-            if target_stem not in results:
-                logger.warning(f"  模型未返回 {target_stem} 轨道，跳过：{audio_path}")
+            if wanted_stem not in results:
+                logger.warning(f"  模型未返回 {wanted_stem} 轨道，跳过：{audio_path}")
                 failed_files.append(audio_path)
                 continue
 
-            audio_data = results[target_stem]   # numpy array, float32
+            audio_data = results[wanted_stem]   # numpy array, float32
             logger.info(f"  MSST 分离后: shape={audio_data.shape}, dtype={audio_data.dtype}")
 
             # MSST 返回格式是 (samples, channels) 或 (samples,)
@@ -262,8 +268,8 @@ def run_msst(
             else:
                 # wav/flac：用 separator.save_audio 存到临时目录再移过来
                 logger.info(f"  separator.save_audio: shape={audio_data.shape}")
-                raw_output = os.path.join(msst_raw_dir, f"{file_stem}_{target_stem}.{output_format}")
-                separator.save_audio(audio_data, sr, f"{file_stem}_{target_stem}", msst_raw_dir)
+                raw_output = os.path.join(msst_raw_dir, f"{file_stem}_{wanted_stem}.{output_format}")
+                separator.save_audio(audio_data, sr, f"{file_stem}_{wanted_stem}", msst_raw_dir)
                 if os.path.isfile(raw_output):
                     shutil.move(raw_output, final_output)
                 else:
@@ -489,6 +495,11 @@ def main():
         action="store_true",
         help="跳过 Whisper 转写阶段，只进行 MSST 人声提取"
     )
+    parser.add_argument(
+        "--no-tta",
+        action="store_true",
+        help="关闭 TTA（测试时增强），推理速度提升约 3 倍，音质略有下降"
+    )
     args = parser.parse_args()
 
     logger = setup_logging(args.debug)
@@ -506,6 +517,7 @@ def main():
     logger.info(f"  SRT 输出目录: {srt_output}")
     logger.info(f"  Whisper 模型: {args.model}")
     logger.info(f"  MSST 设备   : {args.device}")
+    logger.info(f"  TTA          : {'关' if args.no_tta else '开'}")
     logger.info("=" * 60)
 
     # ── 收集输入文件 ──────────────────────────────────────────
@@ -526,7 +538,8 @@ def main():
             device=args.device,
             output_format=args.format,
             debug=args.debug,
-            logger=logger
+            logger=logger,
+            use_tta=not args.no_tta
         )
     except Exception as e:
         logger.error(f"MSST 阶段发生严重错误，流水线中止：{e}")

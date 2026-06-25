@@ -54,8 +54,8 @@ def run_msst_whisper(input_path: str, output_dir: str) -> bool:
     
     print(f"[INFO] 找到 MSST 目录: {msst_root}", flush=True)
     
-    # 检查 pipeline 脚本是否存在
-    pipeline_path = os.path.join(msst_root, "audio_pipeline.py")
+    # 使用插件自带的 audio_pipeline.py（包含自定义模型配置和 --no-tta 参数）
+    pipeline_path = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "audio_pipeline.py"))
     if not os.path.isfile(pipeline_path):
         print(f"[ERROR] 找不到 pipeline 脚本: {pipeline_path}", flush=True)
         return False
@@ -87,7 +87,8 @@ def run_msst_whisper(input_path: str, output_dir: str) -> bool:
         "--output", abs_output,
         "--model", "turbo",
         "--device", "auto",
-        "--format", "mp3"
+        "--format", "mp3",
+        "--no-tta"
     ]
     
     print(f"[INFO] 执行命令: {' '.join(cmd)}", flush=True)

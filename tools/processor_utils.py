@@ -9,6 +9,8 @@ import os
 import sys
 from typing import Optional
 
+_script_dir = os.path.dirname(os.path.abspath(__file__))
+
 
 def find_msst_root() -> Optional[str]:
     """
@@ -246,8 +248,9 @@ def run_msst_only(input_path: str, output_dir: str, wait_seconds: int = 0) -> Op
 
     print(f"[INFO] 使用 MSST 目录: {msst_root}", flush=True)
 
-    # 检查 pipeline 脚本是否存在
-    pipeline_path = os.path.join(msst_root, "audio_pipeline.py")
+    # 使用插件自带的 audio_pipeline.py（包含自定义模型配置和 --no-tta 参数）
+    pipeline_path = os.path.join(_script_dir, "..", "audio_pipeline.py")
+    pipeline_path = os.path.abspath(pipeline_path)
     if not os.path.isfile(pipeline_path):
         print(f"[ERROR] 找不到 pipeline 脚本: {pipeline_path}", flush=True)
         return None
@@ -280,7 +283,8 @@ def run_msst_only(input_path: str, output_dir: str, wait_seconds: int = 0) -> Op
         "--model", "turbo",
         "--device", "auto",
         "--format", "mp3",
-        "--skip-whisper"
+        "--skip-whisper",
+        "--no-tta"
     ]
 
     print(f"[INFO] 执行命令: {' '.join(cmd)}", flush=True)
